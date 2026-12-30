@@ -1,7 +1,7 @@
 {
   "name": "Быстрые команды",
   "shortName": "quickcommands",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Запуск команд на устройствах MeshCentral. Редактор находится в разделе «Мой сервер» → «Плагины» → «Быстрые команды».",
   "hasAdminPanel": true,
   "homepage": "https://github.com/gamers65/MeshCentral-QuickCommands",

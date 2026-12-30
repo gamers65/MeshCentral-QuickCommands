@@ -68,6 +68,8 @@ module.exports.quickcommands = function (parent) {
         'qcRun',
         'qcRunAgain',
         'qcRunNow',
+        'qcExpand',
+        'qcPrompt',
         'qcExec',
         'qcCmds',
         'qcOutputText',
@@ -214,6 +216,19 @@ module.exports.quickcommands = function (parent) {
     obj.qcInjectStyles = function () {
         if (document.getElementById('qcStyles')) return;
         var css = `
+#qcParams { box-sizing:border-box; width:min(540px,94vw); max-height:85vh; overflow:auto; padding:22px; background:#fff; color:#192e43; border:none; border-radius:12px; box-shadow:0 12px 50px #0004; text-align:left; font:14px/1.45 system-ui,sans-serif; overflow-wrap:anywhere; }
+#qcParams::backdrop { background:#091b3080; }
+#qcParams h3 { margin:0 0 4px; font-size:19px; color:inherit; }
+#qcParams .qcTarget, #qcParams .qcNote { opacity:.78; font-size:13px; }
+#qcParams label { display:block; font-weight:600; margin:12px 0; }
+#qcParams input { display:block; box-sizing:border-box; width:100%; margin-top:5px; padding:9px; font:inherit; font-weight:400; border:1px solid #8799ad; border-radius:6px; background:transparent; color:inherit; }
+#qcParams pre { padding:12px; background:#10253a; color:#f2f7ff; white-space:pre-wrap; overflow-wrap:anywhere; max-height:32vh; overflow:auto; }
+#qcParams footer { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:18px; }
+#qcParams button { padding:8px 14px; border:0; border-radius:6px; background:#e8eef5; color:#162c45; cursor:pointer; }
+#qcParams button[type=submit] { background:#155ab5; color:white; }
+#qcParams [role=alert] { color:#b52222; margin-top:8px; }
+.night #qcParams { background:#202930; color:#f0f3fa; }
+.night #qcParams [role=alert] { color:#ff998b; }
 .qcStrip { padding:5px 6px; background:#E4E9E7; border-bottom:1px solid #b9c2bf; text-align:left; }
 .night .qcStrip { background:#1a1f1e; border-bottom-color:#333; }
 .qcStripH, .qcStripB { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
@@ -1066,6 +1081,91 @@ module.exports.quickcommands = function (parent) {
         } else if (typeof dialogclose === 'function') { dialogclose(0); }
     };
 
+    // Templates deliberately accept names, not arbitrary shell fragments.
+    obj.qcExpand = function (source, values) {
+        var names = [], error = '', missing = '';
+        var text = source.replace(/\[\[\?([^\]\r\n]*)\]\]/g, function (token, label) {
+            label = label.trim();
+            if (!/^[A-Za-zА-Яа-яЁё0-9 _.-]{1,60}$/.test(label)) error = 'Недопустимое имя поля.';
+            var i = names.indexOf(label);
+            if (i < 0) i = names.push(label) - 1;
+            if (!values) return '';
+            var v = values[i] || '';
+            if (!v.trim()) missing = missing || label;
+            else if (v.length > 128 || v !== v.trim() || !/^[A-Za-zА-Яа-яЁё0-9_][A-Za-zА-Яа-яЁё0-9_. @\\-]*$/.test(v) || /[\r\n]/.test(v)) {
+                error = 'Проверьте поле «' + label + '». Начните с буквы, цифры или подчёркивания. Допустимы также пробел внутри имени, точка, дефис, @ и обратная косая черта.';
+            }
+            return v;
+        });
+        if (text.indexOf('[[?') >= 0) error = 'Незакрытый параметр. Пример: [[?Логин]]';
+        if (names.length > 12 || text.length > 8192) error = 'Допускается до 12 полей и до 8192 символов в команде.';
+        return { names: names, text: text, error: error || (missing ? 'Заполните поле «' + missing + '».' : '') };
+    };
+
+    obj.qcPrompt = function (cmd, ids, local) {
+        var Q = pluginHandler.quickcommands, spec = Q.qcExpand(cmd.command);
+        var fail = function (msg) { Q.qcDialog('Параметры команды', 1, null, Q.qcEsc(msg)); return false; };
+        if (spec.error) return fail(spec.error);
+        if (ids.length !== 1) return fail('Для команды с параметрами выберите одно устройство.');
+        var id = ids[0], node = local ? currentNode : getNodeFromId(id);
+        if (!node || node._id !== id) return fail('Устройство недоступно.');
+        if (document.getElementById('qcParams')) return false;
+        var dlg = document.createElement('dialog');
+        if (!dlg.showModal) return fail('Обновите браузер для работы с диалоговыми окнами.');
+        dlg.id = 'qcParams';
+        dlg.innerHTML = '<form><h3></h3><div class="qcTarget"></div><p></p><div class="qcFields"></div>' +
+            '<div class="qcNote">Не вводите пароли. Команда с параметрами попадает в журнал.</div>' +
+            '<div role="alert"></div><pre hidden></pre><footer><button type="button">Отмена</button>' +
+            '<button type="button" hidden>Изменить</button><button type="submit">Проверить</button></footer></form>';
+        var form = dlg.querySelector('form'), fields = dlg.querySelector('.qcFields'), buttons = dlg.querySelectorAll('button');
+        var preview = dlg.querySelector('pre'), alertBox = dlg.querySelector('[role=alert]');
+        dlg.querySelector('h3').textContent = cmd.name;
+        dlg.querySelector('.qcTarget').textContent = 'Устройство: ' + node.name + ' · ' + cmd.shell.toUpperCase();
+        dlg.querySelector('p').textContent = cmd.description || '';
+        var inputs = spec.names.map(function (name) {
+            var label = document.createElement('label'), input = document.createElement('input');
+            label.textContent = name;
+            input.type = 'text'; input.required = true; input.maxLength = 128; input.autocomplete = 'off';
+            label.appendChild(input); fields.appendChild(label);
+            return input;
+        });
+        var close = function () { dlg.close(); dlg.remove(); };
+        dlg.oncancel = function (ev) { ev.preventDefault(); close(); };
+        dlg.onkeydown = function (ev) {
+            ev.stopPropagation();
+            if (ev.key == 'Enter' && !preview.hidden && ev.target !== buttons[2]) ev.preventDefault();
+        };
+        buttons[0].onclick = close;
+        buttons[1].onclick = function () {
+            preview.hidden = buttons[1].hidden = true; fields.hidden = false;
+            buttons[2].textContent = 'Проверить'; alertBox.textContent = ''; inputs[0].focus();
+        };
+        form.onsubmit = function (ev) {
+            ev.preventDefault();
+            if (!dlg.open) return;
+            var result = Q.qcExpand(cmd.command, inputs.map(function (i) { return i.value; }));
+            alertBox.textContent = result.error;
+            if (result.error) return;
+            if (preview.hidden || preview.textContent !== result.text) {
+                preview.textContent = result.text;
+                preview.hidden = buttons[1].hidden = false; fields.hidden = true;
+                buttons[2].textContent = 'Выполнить'; buttons[1].focus(); return;
+            }
+            var target = local ? currentNode : getNodeFromId(id);
+            if (!target || target._id !== id || !(target.conn & 1)) {
+                alertBox.textContent = 'Устройство сменилось или недоступно. Откройте команду заново.'; return;
+            }
+            var run = Object.assign({}, cmd, { command: result.text, confirm: false });
+            close();
+            if (local) Q.qcRunNow(run);
+            else if (run.mode == 'terminal') Q.qcTermRunOnNode(run, id);
+            else Q.qcBulkRun(run, [id]);
+        };
+        document.body.appendChild(dlg); dlg.showModal(); inputs[0].focus();
+        return false;
+    };
+
+
     // Entry point for every key.
     obj.qcRun = function (id, where) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
@@ -1077,6 +1177,7 @@ module.exports.quickcommands = function (parent) {
         // Already running? Show the live output instead of queueing a second run
         // (the agent executes one run command at a time and rejects the rest).
         for (var k in st.pending) { if ((st.pending[k].bulk !== true) && (st.pending[k].cmd.id == id)) { return Q.qcShowRunning(id); } }
+        if (cmd.command.includes('[[?')) return currentNode ? Q.qcPrompt(cmd, [currentNode._id], true) : false;
         if (cmd.confirm) {
             var html = '<div class="qcOutH"><span class="qcTag ' + cmd.shell + '">' + Q.qcEsc(cmd.shell == 'ps' ? 'PS' : cmd.shell.toUpperCase().replace(/^AGENT$/, 'АГЕНТ')) + '</span><b>' + Q.qcEsc(cmd.name) + '</b><span>на ' + Q.qcEsc(currentNode.name) + '</span></div>'
                 + '<pre class="qcOut" style="max-height:120px">' + Q.qcEsc(cmd.command) + '</pre>'
@@ -1355,7 +1456,7 @@ module.exports.quickcommands = function (parent) {
         st.log.unshift(entry); if (st.log.length > 50) st.log.pop();
         Q.qcLogSave();
         var text = cmd.command.replace(/\r?\n/g, '\r') + '\r';
-        var send = function () { Q.qcSendToTerminal(text); Q.qcRenderLog(); };
+        var send = function () { if (!currentNode || currentNode._id !== entry.nodeid) return; Q.qcSendToTerminal(text); Q.qcRenderLog(); };
         if ((typeof terminal != 'undefined') && (terminal != null) && (terminal.State == 3)) { send(); return; }
         if ((typeof terminal == 'undefined') || (terminal == null)) {
             var opts = {};
@@ -1560,10 +1661,12 @@ module.exports.quickcommands = function (parent) {
             g.commands.forEach(function (c) {
                 var m = [];
                 devs.forEach(function (n) { if (Q.qcApplicableTo(c, n)) m.push(n._id); });
+                var needsOne = !single && c.command.includes('[[?');
+                if (needsOne) m = [];
                 st.picker.match[c.id] = m;
                 var col = Q.qcColorOf(c);
                 var cls = 'qcKey' + (c.confirm ? ' danger' : '') + (c.mode == 'terminal' ? ' termMode' : '') + (col ? ' qcc-' + col : '');
-                var ann = (c.mode == 'terminal') ? 'откроет терминал' : (single ? '' : (m.length ? ('доступно на ' + m.length + ' из ' + devs.length) : 'нет подходящих устройств'));
+                var ann = needsOne ? 'выберите одно устройство' : (c.mode == 'terminal') ? 'откроет терминал' : (single ? '' : (m.length ? ('доступно на ' + m.length + ' из ' + devs.length) : 'нет подходящих устройств'));
                 x += '<button type="button" class="' + cls + '"' + (m.length ? '' : ' disabled') + ' title="' + Q.qcEsc((c.description ? c.description + '\n' : '') + c.command) + '" onclick="return pluginHandler.quickcommands.qcPickerRun(\'' + Q.qcEsc(c.id) + '\')">'
                     + '<span class="qcN">' + Q.qcTagsHtml(c) + Q.qcEsc(c.name) + '</span>'
                     + '<span class="qcC">' + Q.qcEsc(c.command.split(/\r?\n/)[0]) + '</span>'
@@ -1588,6 +1691,7 @@ module.exports.quickcommands = function (parent) {
         var note = skipped ? ('Пропущено устройств: ' + skipped + '. Команда не подходит для их ОС.') : '';
         return Q.qcAfterDialog(function () {
             var Q2 = pluginHandler.quickcommands;
+            if (cmd.command.includes('[[?')) return Q2.qcPrompt(cmd, ids, false);
             if (cmd.mode == 'terminal') { Q2.qcTermRunOnNode(cmd, ids[0]); return; }
             if (cmd.confirm) {
                 var names = [];
@@ -1945,6 +2049,7 @@ module.exports.quickcommands = function (parent) {
         if (cmd == null) return false;
         Q.qcCxFlyHide();
         if (typeof hideContextMenu == 'function') { try { hideContextMenu(); } catch (e) { } }
+        if (cmd.command.includes('[[?')) return Q.qcPrompt(cmd, [nodeid], false);
         if (cmd.mode == 'terminal') { return Q.qcTermRunOnNode(cmd, nodeid); }
         if (cmd.confirm) {
             var node = getNodeFromId(nodeid);
@@ -1968,7 +2073,7 @@ module.exports.quickcommands = function (parent) {
                 tries++;
                 if ((typeof currentNode != 'undefined') && (currentNode != null) && (currentNode._id == nodeid)) {
                     clearInterval(wait);
-                    setTimeout(function () { pluginHandler.quickcommands.qcRunNow(cmd); }, 300);
+                    setTimeout(function () { if (currentNode && currentNode._id == nodeid) pluginHandler.quickcommands.qcRunNow(cmd); }, 300);
                 } else if (tries > 20) { clearInterval(wait); }
             }, 250);
         };

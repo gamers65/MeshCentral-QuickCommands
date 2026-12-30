@@ -429,6 +429,14 @@ function placeDrawer() {
     rail.classList.toggle('show', open);
   }
 }
+function addParam() {
+  var input = document.getElementById('fCmd');
+  var label = prompt('Название поля, например Логин или Имя ресурса');
+  if (!label || !label.trim()) return;
+  if (!/^[A-Za-zА-Яа-яЁё0-9 _.-]{1,60}$/.test(label.trim())) { alert('Введите до 60 символов: буквы, цифры, пробел, точка, дефис или подчёркивание.'); return; }
+  input.setRangeText('[[?' + label.trim() + ']]', input.selectionStart, input.selectionEnd, 'end');
+  input.dispatchEvent(new Event('input')); input.focus();
+}
 function syncCmd() {
   var ta = document.getElementById('fCmd'); if (ta == null) return;
   var wrap = ta.parentNode, gut = wrap.querySelector('.gut');
@@ -536,7 +544,7 @@ function renderDrawer() {
   var x = '<div class="drawerH"><span class="t">' + esc(c.name) + '</span><span class="grow"></span><button class="btn quiet" onclick="duplicateCommand()">Дублировать</button><button class="btn quiet danger" onclick="deleteCommand()">Удалить</button><button class="btn quiet" title="' + (ui.center ? 'Вернуть на боковую панель' : 'Открыть в центре экрана') + '" onclick="toggleCenter()">' + (ui.center ? '⤡' : '⤢') + '</button><button class="btn quiet" title="Закрыть" onclick="select(null)">✕</button></div>';
   x += '<div class="field"><label for="fName">Название кнопки</label><input class="in" id="fName" value="' + esc(c.name) + '" oninput="setField(\'name\', this.value, true)" maxlength="80" /></div>';
   x += '<div class="field"><label>Оболочка</label>' + seg('shell', [{ v: 'cmd', l: 'CMD' }, { v: 'ps', l: 'PowerShell' }, { v: 'sh', l: 'Linux / macOS' }, { v: 'agent', l: 'Консоль агента' }]) + '<span class="hint">' + (c.shell == 'sh' ? 'Только для устройств без Windows.' : (c.shell == 'agent' ? 'Встроенные команды агента (netinfo, ps и др.) доступны на всех устройствах.' : 'Только для устройств с Windows.')) + '</span></div>';
-  x += '<div class="field"><label for="fCmd">Команда</label><div class="cmdwrap"><div class="gut" aria-hidden="true"></div><textarea id="fCmd" wrap="off" spellcheck="false" oninput="setField(\'command\', this.value, true); syncCmd();" onscroll="var g=this.parentNode.querySelector(\'.gut\'); if(g) g.scrollTop=this.scrollTop;">' + esc(c.command) + '</textarea></div><span class="hint">' + (c.mode == 'terminal' ? 'Ввод построчно с нажатием Enter после каждой строки.' : 'Строки выполняются последовательно в одной оболочке.') + '</span></div>';
+  x += '<div class="field"><label for="fCmd">Команда</label><button type="button" class="btn quiet" onclick="addParam()">+ Параметр</button><span class="hint">Пример: ping [[?Узел]]. Для имён с пробелами заключите поле в кавычки по правилам оболочки. Только одно устройство. Не используйте для паролей.</span><div class="cmdwrap"><div class="gut" aria-hidden="true"></div><textarea id="fCmd" wrap="off" spellcheck="false" oninput="setField(\'command\', this.value, true); syncCmd();" onscroll="var g=this.parentNode.querySelector(\'.gut\'); if(g) g.scrollTop=this.scrollTop;">' + esc(c.command) + '</textarea></div><span class="hint">' + (c.mode == 'terminal' ? 'Ввод построчно с нажатием Enter после каждой строки.' : 'Строки выполняются последовательно в одной оболочке.') + '</span></div>';
   x += '<div class="field"><label>Режим запуска</label>' + seg('mode', [{ v: 'run', l: 'Запуск с выводом' }, { v: 'terminal', l: 'Ввод в терминал' }]) + '<span class="hint">' + (c.mode == 'terminal' ? 'Открывает терминал, при необходимости подключается и вводит команду. Вы сможете отвечать на запросы.' : 'Команда выполняется в фоне. Результат откроется в отдельном окне.') + '</span></div>';
   if (c.mode == 'run' && c.shell != 'agent') {
     x += '<div class="field"><label>Выполнять от имени</label>' + seg('runAs', [{ v: 0, l: 'Агент (SYSTEM/root)' }, { v: 1, l: 'Пользователь, если вошёл' }, { v: 2, l: 'Только пользователь' }]) + '</div>';
