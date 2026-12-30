@@ -70,6 +70,7 @@ module.exports.quickcommands = function (parent) {
         'qcRunNow',
         'qcExec',
         'qcCmds',
+        'qcOutputText',
         'qcTypeIntoTerminal',
         'qcSendToTerminal',
         'qcIntercept',
@@ -141,7 +142,7 @@ module.exports.quickcommands = function (parent) {
                 var saved = sessionStorage.getItem('qcRunLog');
                 if (saved) {
                     Q._st.log = JSON.parse(saved);
-                    Q._st.log.forEach(function (e) { if (e.state == 'running') { e.state = 'error'; e.error = 'the page was reloaded while it ran'; e.seen = false; } else { e.seen = true; } });
+                    Q._st.log.forEach(function (e) { if (e.state == 'running') { e.state = 'error'; e.error = 'страница была перезагружена во время выполнения'; e.seen = false; } else { e.seen = true; } });
                 }
             } catch (e) { }
         }
@@ -187,7 +188,7 @@ module.exports.quickcommands = function (parent) {
     obj.onDeviceRefreshEnd = function (nodeid, panel, refresh, event) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
         Q.qcInjectStyles();
-        try { pluginHandler.registerPluginTab({ tabId: 'pluginQuickCommands', tabTitle: 'Quick Commands' }); } catch (e) { }
+        try { pluginHandler.registerPluginTab({ tabId: 'pluginQuickCommands', tabTitle: 'Быстрые команды' }); } catch (e) { }
         st.nodeid = nodeid; // the log is kept across devices and filtered per node when rendered
         if (st.config == null) { Q.qcRequestConfig(); } else { Q.qcRenderAll(); Q.qcRequestConfig(); }
     };
@@ -348,12 +349,15 @@ module.exports.quickcommands = function (parent) {
 .qcLogRow .qcT { font-family:"Cascadia Mono", Consolas, monospace; color:#5a6368; }
 .qcLogRow .qcC { font-family:"Cascadia Mono", Consolas, monospace; color:#5a6368; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:220px; }
 .qcOk { color:#2C8C5A; } .qcErr { color:#C8362B; } .qcMuted { color:#5a6368; }
-.qcOut { margin:0; padding:8px; max-height:340px; overflow:auto; font-family:"Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size:11px; line-height:14px; background:#fff; color:#1a1a1a; white-space:pre-wrap; word-break:break-all; text-align:left; border:1px solid #d8dedc; }
+.qcOut { margin:0; padding:12px; max-height:min(52vh, 560px); overflow:auto; font-family:"Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace; font-size:13px; line-height:1.45; background:#fff; color:#1a1a1a; white-space:pre; word-break:normal; overflow-wrap:normal; tab-size:8; font-variant-ligatures:none; box-sizing:border-box; width:100%; max-width:100%; text-align:left; border:1px solid #d8dedc; }
 .night .qcOut { background:#0a0a0a; color:#ddd; border-color:#333; }
-.qcOutH { display:flex; gap:8px; align-items:center; font-size:12px; color:#5a6368; padding:0 0 6px; text-align:left; }
+#qcOutPre { white-space:pre; overflow:auto; }
+#qcInText { min-width:0; }
+#qcOutBtns { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+.qcOutH { display:flex; flex-wrap:wrap; overflow-wrap:anywhere; gap:8px; align-items:center; font-size:12px; color:#5a6368; padding:0 0 6px; text-align:left; }
 .qcOutH .qcC { font-family:"Cascadia Mono", Consolas, monospace; }
 .qcEmpty { padding:14px 10px; font-size:12px; color:#5a6368; }
-#xxAddAgentModalConf.qcWide { max-width:760px; }
+#xxAddAgentModalConf.qcWide { width:96vw; max-width:1100px; }
 .qcKey[class*="qcc-"] { border-left:4px solid var(--qcc); }
 .qcMenuI[class*="qcc-"] { box-shadow:inset 3px 0 0 var(--qcc); }
 .qcGL { font-size:10px; text-transform:uppercase; letter-spacing:0.6px; font-weight:bold; white-space:nowrap; display:inline-flex; align-items:center; gap:4px; color:var(--qccl); }
@@ -508,7 +512,7 @@ module.exports.quickcommands = function (parent) {
         var sel = Q.qcGroupSel(kind), x = '<span class="qcChipsF">';
         groups.forEach(function (g) {
             var gcol = st.config.groupColors ? st.config.groupColors[g.name] : null;
-            x += '<button type="button" class="qcGchip' + (sel[g.name] ? ' on' : '') + (gcol ? ' qcc-' + gcol : '') + '" title="' + (sel[g.name] ? 'Show all groups' : 'Only this group') + '" onclick="event.stopPropagation(); return pluginHandler.quickcommands.qcToggleGroup(\'' + kind + '\',\'' + Q.qcEsc(g.name).replace(/'/g, '\\\'') + '\')">'
+            x += '<button type="button" class="qcGchip' + (sel[g.name] ? ' on' : '') + (gcol ? ' qcc-' + gcol : '') + '" title="' + (sel[g.name] ? 'Показать все группы' : 'Только эта группа') + '" onclick="event.stopPropagation(); return pluginHandler.quickcommands.qcToggleGroup(\'' + kind + '\',\'' + Q.qcEsc(g.name).replace(/'/g, '\\\'') + '\')">'
                 + (gcol ? '<span class="qcDot"></span>' : '') + Q.qcEsc(g.name) + '</button>';
         });
         return x + '</span>';
@@ -561,8 +565,8 @@ module.exports.quickcommands = function (parent) {
     // The CMD/PS/SH/AGENT tag, plus the amber >_ tag on commands typed into the terminal.
     obj.qcTagsHtml = function (c) {
         var Q = pluginHandler.quickcommands;
-        return '<span class="qcTag ' + c.shell + '">' + Q.qcEsc(c.shell == 'ps' ? 'PS' : c.shell.toUpperCase()) + '</span>'
-            + (c.mode == 'terminal' ? '<span class="qcTag term" title="Typed into the terminal">&gt;_</span>' : '');
+        return '<span class="qcTag ' + c.shell + '">' + Q.qcEsc(c.shell == 'ps' ? 'PS' : c.shell.toUpperCase().replace(/^AGENT$/, 'АГЕНТ')) + '</span>'
+            + (c.mode == 'terminal' ? '<span class="qcTag term" title="Ввод в терминал">&gt;_</span>' : '');
     };
 
     obj.qcKeyHtml = function (c, where, hi) {
@@ -570,8 +574,8 @@ module.exports.quickcommands = function (parent) {
         var busy = false; for (var k in st.pending) { if (st.pending[k].cmd.id == c.id) busy = true; }
         var col = Q.qcColorOf(c);
         var cls = 'qcKey' + (c.confirm ? ' danger' : '') + (c.mode == 'terminal' ? ' termMode' : '') + (busy ? ' busy' : '') + (col ? ' qcc-' + col : '');
-        var sub = busy ? ('Running… (view / cancel)') : c.command.split(/\r?\n/)[0];
-        var title = (c.description ? c.description + '\n' : '') + c.command + (c.mode == 'terminal' ? '\n(typed into the terminal)' : '');
+        var sub = busy ? ('Выполняется… (просмотр или отмена)') : c.command.split(/\r?\n/)[0];
+        var title = (c.description ? c.description + '\n' : '') + c.command + (c.mode == 'terminal' ? '\n(ввод в терминал)' : '');
         var click = busy ? ('qcShowRunning(\'' + Q.qcEsc(c.id) + '\')') : ('qcRun(\'' + Q.qcEsc(c.id) + '\',\'' + where + '\')');
         return '<button type="button" class="' + cls + '" title="' + Q.qcEsc(title) + '" onclick="return pluginHandler.quickcommands.' + click + '">'
             + '<span class="qcN">' + Q.qcTagsHtml(c) + Q.qcMark(c.name, hi) + '</span>'
@@ -635,8 +639,8 @@ module.exports.quickcommands = function (parent) {
     // The keyword filter field of a surface (strip, menu or General panel).
     obj.qcFilterHtml = function (kind, q, placeholder) {
         var Q = pluginHandler.quickcommands;
-        return '<span class="qcFwrap"><input type="text" id="' + Q.qcFilterId(kind) + '" class="qcFin" placeholder="' + (placeholder || 'Filter') + '" autocomplete="off" title="Filter commands by name, command or group (press / to jump here)" value="' + Q.qcEsc(q) + '" oninput="return pluginHandler.quickcommands.qcSetFilter(\'' + kind + '\', this.value)" onkeydown="return pluginHandler.quickcommands.qcFilterKey(event, \'' + kind + '\')" />'
-            + (q ? '<span class="qcFclr" title="Clear filter" onclick="return pluginHandler.quickcommands.qcClearFilter(\'' + kind + '\')">✕</span>' : '') + '</span>';
+        return '<span class="qcFwrap"><input type="text" id="' + Q.qcFilterId(kind) + '" class="qcFin" placeholder="' + (placeholder || 'Поиск') + '" autocomplete="off" title="Поиск по названию, команде или группе (клавиша /)" value="' + Q.qcEsc(q) + '" oninput="return pluginHandler.quickcommands.qcSetFilter(\'' + kind + '\', this.value)" onkeydown="return pluginHandler.quickcommands.qcFilterKey(event, \'' + kind + '\')" />'
+            + (q ? '<span class="qcFclr" title="Сбросить фильтр" onclick="return pluginHandler.quickcommands.qcClearFilter(\'' + kind + '\')">✕</span>' : '') + '</span>';
     };
 
     // The keys of a surface, one block per group with its colored label, or the
@@ -645,7 +649,7 @@ module.exports.quickcommands = function (parent) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
         var where = Q.qcWhereOf(kind), x = '';
         if (shown.length == 0) {
-            x += '<span class="qcEmptyF">No commands match ' + (q ? '"' + Q.qcEsc(q) + '"' : 'the chosen groups') + ' · <span class="qcLink" onclick="return pluginHandler.quickcommands.qcClearFilter(\'' + kind + '\')">Clear</span></span>';
+            x += '<span class="qcEmptyF">Нет подходящих команд для ' + (q ? '"' + Q.qcEsc(q) + '"' : 'выбранных групп') + ' · <span class="qcLink" onclick="return pluginHandler.quickcommands.qcClearFilter(\'' + kind + '\')">Очистить</span></span>';
         }
         Q.qcGroupsFor(shown).forEach(function (g) {
             var gcol = (g.name && st.config.groupColors) ? st.config.groupColors[g.name] : null;
@@ -664,10 +668,10 @@ module.exports.quickcommands = function (parent) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
         // The label folds the strip down to its head row (remembered per surface).
         var folded = Q.qcFolded(kind);
-        var fold = '<button type="button" class="qcFold" aria-expanded="' + !folded + '" title="' + (folded ? 'Show the commands' : 'Collapse the strip') + '" onclick="return pluginHandler.quickcommands.qcToggleFold(\'' + kind + '\')">'
-            + Q.qcIcon(folded ? 'chevR' : 'chevD') + '<span class="qcLabel">Quick commands</span></button>';
+        var fold = '<button type="button" class="qcFold" aria-expanded="' + !folded + '" title="' + (folded ? 'Показать команды' : 'Свернуть панель') + '" onclick="return pluginHandler.quickcommands.qcToggleFold(\'' + kind + '\')">'
+            + Q.qcIcon(folded ? 'chevR' : 'chevD') + '<span class="qcLabel">Быстрые команды</span></button>';
         if (folded) {
-            return '<div class="qcStrip qcFoldedS"><div class="qcStripH">' + fold + '<span class="qcCount">' + cmds.length + ' command' + (cmds.length == 1 ? '' : 's') + '</span><span class="qcGrow"></span><span class="qcTail">' + tail + '</span></div></div>';
+            return '<div class="qcStrip qcFoldedS"><div class="qcStripH">' + fold + '<span class="qcCount">' + cmds.length + ' ком.</span><span class="qcGrow"></span><span class="qcTail">' + tail + '</span></div></div>';
         }
         var q = canFilter ? (st[kind + 'Filter'] || '') : '';
         var chips = Q.qcChipsHtml(kind, cmds);
@@ -715,15 +719,15 @@ module.exports.quickcommands = function (parent) {
         var fn = (surface == 'desk') ? 'qcSetDeskView' : 'qcSetTermView';
         var seg = function (v, label) {
             var on = (view == v);
-            return '<button type="button" class="qcSeg' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + label + '" title="' + label + (on ? ' (current)' : '') + '"'
+            return '<button type="button" class="qcSeg' + (on ? ' on' : '') + '" aria-pressed="' + on + '" aria-label="' + label + '" title="' + label + (on ? ' (выбрано)' : '') + '"'
                 + ' onclick="event.stopPropagation(); return ' + (on ? 'false' : 'pluginHandler.quickcommands.' + fn + '(\'' + v + '\')') + '">' + Q.qcIcon(v) + '</button>';
         };
-        return '<span class="qcCtl"><span class="qcSegs" role="group" aria-label="Show quick commands as">' + seg('strip', 'Show as strip') + seg('menu', 'Show as menu') + '</span>' + Q.qcManageBtnHtml() + '</span>';
+        return '<span class="qcCtl"><span class="qcSegs" role="group" aria-label="Вид быстрых команд">' + seg('strip', 'Показать панель') + seg('menu', 'Показать меню') + '</span>' + Q.qcManageBtnHtml() + '</span>';
     };
     obj.qcManageBtnHtml = function () {
         var Q = pluginHandler.quickcommands;
         if (!Q.qcState().canManage) return '';
-        return '<button type="button" class="qcIconBtn" aria-label="Manage commands" title="Manage commands" onclick="event.stopPropagation(); return pluginHandler.quickcommands.qcOpenManage()">' + Q.qcIcon('gear') + '</button>';
+        return '<button type="button" class="qcIconBtn" aria-label="Управление командами" title="Управление командами" onclick="event.stopPropagation(); return pluginHandler.quickcommands.qcOpenManage()">' + Q.qcIcon('gear') + '</button>';
     };
 
     obj.qcMenuHtml = function (kind, cmds, canFilter, ctl) {
@@ -735,14 +739,14 @@ module.exports.quickcommands = function (parent) {
         var groups = Q.qcGroupsFor(shown);
         // The modern UI's toolbar buttons are Bootstrap; match them there.
         var bcls = (typeof showModal === 'function') ? ' class="btn btn-secondary btn-sm"' : '';
-        var x = '<input type="button"' + bcls + ' value="Quick commands ▾" onclick="return pluginHandler.quickcommands.qcToggleMenu(event)" onkeypress="return false" onkeydown="return false" />';
+        var x = '<input type="button"' + bcls + ' value="Быстрые команды ▾" onclick="return pluginHandler.quickcommands.qcToggleMenu(event)" onkeypress="return false" onkeydown="return false" />';
         x += '<div class="qcMenu" style="display:' + (st.menuOpen ? '' : 'none') + '">';
         // Top row: the filter and the view switch / Manage controls, the same
         // ones as on the strip; the group chips go below it, or into the top
         // row when there is no filter.
-        x += '<div class="qcMenuS"><div class="qcMenuT">' + (canFilter ? Q.qcFilterHtml(kind, q, 'Filter commands') : chips + '<span class="qcGrow"></span>') + ctl + '</div>' + (canFilter ? chips : '') + '</div>';
+        x += '<div class="qcMenuS"><div class="qcMenuT">' + (canFilter ? Q.qcFilterHtml(kind, q, 'Поиск команд') : chips + '<span class="qcGrow"></span>') + ctl + '</div>' + (canFilter ? chips : '') + '</div>';
         if (shown.length == 0) {
-            x += '<div class="qcEmpty">No commands match ' + (q ? '"' + Q.qcEsc(q) + '"' : 'the chosen groups') + '. <span class="qcLink" onclick="return pluginHandler.quickcommands.qcClearFilter(\'' + kind + '\')">Clear filter</span></div>';
+            x += '<div class="qcEmpty">Нет подходящих команд для ' + (q ? '"' + Q.qcEsc(q) + '"' : 'выбранных групп') + '. <span class="qcLink" onclick="return pluginHandler.quickcommands.qcClearFilter(\'' + kind + '\')">Сбросить фильтр</span></div>';
         }
         var idx = 0;
         groups.forEach(function (g) {
@@ -953,7 +957,7 @@ module.exports.quickcommands = function (parent) {
         var q = canFilter ? (st.gFilter || '') : '';
         var chips = Q.qcChipsHtml('g', cmds);
         var shown = Q.qcFiltered('general', q, chips ? 'g' : null);
-        var x = '<div class="qcPanel"><div class="qcPanelH"><span>Quick commands</span><span class="qcChipSlot" data-scope="node">' + Q.qcChipHtml('node') + '</span><span class="qcHint">Output opens in a window when the command finishes</span><span class="qcGrow"></span>';
+        var x = '<div class="qcPanel"><div class="qcPanelH"><span>Быстрые команды</span><span class="qcChipSlot" data-scope="node">' + Q.qcChipHtml('node') + '</span><span class="qcHint">После завершения откроется окно с результатом</span><span class="qcGrow"></span>';
         x += chips;
         if (canFilter) x += Q.qcFilterHtml('g', q);
         x += Q.qcManageBtnHtml() + '</div><div class="qcPanelB">';
@@ -967,11 +971,11 @@ module.exports.quickcommands = function (parent) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
         var host = document.getElementById('pluginQuickCommands');
         if (host == null) return;
-        if (st.config == null) { host.innerHTML = '<div class="qcEmpty">Loading commands…</div>'; return; }
+        if (st.config == null) { host.innerHTML = '<div class="qcEmpty">Загрузка команд…</div>'; return; }
         var cmds = Q.qcVisible('all');
         var x = '<div class="qcCols"><div class="qcList">';
         if (cmds.length == 0) {
-            x += '<div class="qcEmpty">No commands for this device yet.' + (st.canManage ? ' <span class="qcLink" onclick="return pluginHandler.quickcommands.qcOpenManage()">Add some…</span>' : ' Ask an administrator to add some under My Server &gt; Plugins.') + '</div>';
+            x += '<div class="qcEmpty">Для этого устройства пока нет команд.' + (st.canManage ? ' <span class="qcLink" onclick="return pluginHandler.quickcommands.qcOpenManage()">Добавить…</span>' : ' Попросите администратора добавить их в разделе «Мой сервер» → «Плагины».') + '</div>';
         } else {
             Q.qcGroupsFor(cmds).forEach(function (g) {
                 var gcol = (g.name && st.config.groupColors) ? st.config.groupColors[g.name] : null;
@@ -981,7 +985,7 @@ module.exports.quickcommands = function (parent) {
                 x += '</div>';
             });
         }
-        x += '<div class="qcMini"><span class="qcTag term">&gt;_</span> is typed into the Terminal tab instead of running silently.' + (st.canManage ? ' <span class="qcLink" onclick="return pluginHandler.quickcommands.qcOpenManage()">Manage commands…</span>' : '') + '</div>';
+        x += '<div class="qcMini"><span class="qcTag term">&gt;_</span> означает ввод команды в терминал вместо фонового запуска.' + (st.canManage ? ' <span class="qcLink" onclick="return pluginHandler.quickcommands.qcOpenManage()">Управление командами…</span>' : '') + '</div>';
         x += '</div><div class="qcLog" id="qcLog"></div></div>';
         host.innerHTML = x;
         Q.qcRenderLog();
@@ -996,15 +1000,15 @@ module.exports.quickcommands = function (parent) {
             var e = st.log[i], status;
             if ((e.nodeid != null) && (e.nodeid != st.nodeid)) continue; // other device's runs stay in their own log
             shown++;
-            if (e.state == 'running') status = '<span class="qcMuted">running…</span>';
-            else if (e.state == 'typed') status = '<span class="qcMuted">typed into terminal</span>';
+            if (e.state == 'running') status = '<span class="qcMuted">выполняется…</span>';
+            else if (e.state == 'typed') status = '<span class="qcMuted">введено в терминал</span>';
             else if (e.state == 'error') status = '<span class="qcErr">' + Q.qcEsc(e.error) + '</span>';
-            else status = '<span class="qcOk">done · ' + Q.qcFmtMs(e.ms) + '</span>';
-            if (e.bulk) status = '<span class="qcMuted" style="font-size:11px">group run</span>&nbsp;&nbsp;' + status;
-            rows += '<div class="qcLogRow" onclick="return pluginHandler.quickcommands.qcShowOutput(' + i + ')"><span class="qcT">' + Q.qcEsc(e.time) + '</span><span class="qcTag ' + e.cmd.shell + '">' + Q.qcEsc(e.cmd.shell == 'ps' ? 'PS' : e.cmd.shell.toUpperCase()) + '</span><b>' + Q.qcEsc(e.cmd.name) + '</b><span class="qcC">' + Q.qcEsc(e.cmd.command.split(/\r?\n/)[0]) + '</span><span class="qcGrow"></span>' + status + '</div>';
+            else status = '<span class="qcOk">готово · ' + Q.qcFmtMs(e.ms) + '</span>';
+            if (e.bulk) status = '<span class="qcMuted" style="font-size:11px">групповой запуск</span>&nbsp;&nbsp;' + status;
+            rows += '<div class="qcLogRow" onclick="return pluginHandler.quickcommands.qcShowOutput(' + i + ')"><span class="qcT">' + Q.qcEsc(e.time) + '</span><span class="qcTag ' + e.cmd.shell + '">' + Q.qcEsc(e.cmd.shell == 'ps' ? 'PS' : e.cmd.shell.toUpperCase().replace(/^AGENT$/, 'АГЕНТ')) + '</span><b>' + Q.qcEsc(e.cmd.name) + '</b><span class="qcC">' + Q.qcEsc(e.cmd.command.split(/\r?\n/)[0]) + '</span><span class="qcGrow"></span>' + status + '</div>';
         }
-        var x = '<div class="qcPanelH"><span>Run log</span><span class="qcHint">kept across reloads in this tab</span><span class="qcGrow"></span>' + (shown ? '<span class="qcLink" onclick="return pluginHandler.quickcommands.qcClearLog()">Clear</span>' : '') + '</div>';
-        if (shown == 0) { x += '<div class="qcEmpty">Nothing has run on this device yet. Output of every command you run from here, the General tab, the Terminal tab or a My Devices group run is kept in this list.</div>'; }
+        var x = '<div class="qcPanelH"><span>Журнал запусков</span><span class="qcHint">сохраняется при обновлении этой вкладки</span><span class="qcGrow"></span>' + (shown ? '<span class="qcLink" onclick="return pluginHandler.quickcommands.qcClearLog()">Очистить</span>' : '') + '</div>';
+        if (shown == 0) { x += '<div class="qcEmpty">На устройстве ещё не запускали команды. Здесь появятся результаты одиночных и групповых запусков.</div>'; }
         host.innerHTML = x + rows;
     };
 
@@ -1022,12 +1026,12 @@ module.exports.quickcommands = function (parent) {
         var st = pluginHandler.quickcommands.qcState();
         try {
             var out = st.log.map(function (e) {
-                return { cmd: e.cmd, state: e.state, time: e.time, start: e.start, ms: e.ms, error: e.error, rid: e.rid, nodeid: e.nodeid, name: e.name, bulk: e.bulk, canKill: e.canKill, output: (e.output && e.output.length > 100000) ? e.output.substring(0, 100000) + '\n[...truncated for the saved log]' : e.output };
+                return { cmd: e.cmd, state: e.state, time: e.time, start: e.start, ms: e.ms, error: e.error, rid: e.rid, nodeid: e.nodeid, name: e.name, bulk: e.bulk, canKill: e.canKill, output: (e.output && e.output.length > 100000) ? e.output.substring(0, 100000) + '\n[…вывод сокращён для журнала]' : e.output };
             });
             sessionStorage.setItem('qcRunLog', JSON.stringify(out));
         } catch (ex) { }
     };
-    obj.qcFmtMs = function (ms) { if (ms == null) return ''; return (ms < 1000) ? (ms + ' ms') : ((ms / 1000).toFixed(1) + ' s'); };
+    obj.qcFmtMs = function (ms) { if (ms == null) return ''; return (ms < 1000) ? (ms + ' мс') : ((ms / 1000).toFixed(1) + ' с'); };
 
     // MeshCentral has two web UIs. The classic one (default.handlebars) shows a
     // dialog as soon as setDialogMode() is called. The Bootstrap one
@@ -1050,7 +1054,7 @@ module.exports.quickcommands = function (parent) {
             showModal('xxAddAgentModal', 'idx_dlgOkButton', okFn);
         } else {
             var dlg = document.getElementById('dialog'); // classic dialog is a fixed 400px
-            if (dlg && wide) { dlg.style.width = '680px'; dlg.style.left = 'calc(50% - 340px)'; }
+            if (dlg && wide) { dlg.style.width = 'min(96vw, 1100px)'; dlg.style.left = 'max(2vw, 50% - 550px)'; }
         }
         return newUi;
     };
@@ -1074,10 +1078,10 @@ module.exports.quickcommands = function (parent) {
         // (the agent executes one run command at a time and rejects the rest).
         for (var k in st.pending) { if ((st.pending[k].bulk !== true) && (st.pending[k].cmd.id == id)) { return Q.qcShowRunning(id); } }
         if (cmd.confirm) {
-            var html = '<div class="qcOutH"><span class="qcTag ' + cmd.shell + '">' + Q.qcEsc(cmd.shell == 'ps' ? 'PS' : cmd.shell.toUpperCase()) + '</span><b>' + Q.qcEsc(cmd.name) + '</b><span>on ' + Q.qcEsc(currentNode.name) + '</span></div>'
+            var html = '<div class="qcOutH"><span class="qcTag ' + cmd.shell + '">' + Q.qcEsc(cmd.shell == 'ps' ? 'PS' : cmd.shell.toUpperCase().replace(/^AGENT$/, 'АГЕНТ')) + '</span><b>' + Q.qcEsc(cmd.name) + '</b><span>на ' + Q.qcEsc(currentNode.name) + '</span></div>'
                 + '<pre class="qcOut" style="max-height:120px">' + Q.qcEsc(cmd.command) + '</pre>'
                 + (cmd.description ? '<div class="qcMini" style="margin-top:6px">' + Q.qcEsc(cmd.description) + '</div>' : '');
-            Q.qcDialog('Run this command?', 3, function () { pluginHandler.quickcommands.qcRunNow(cmd); }, html);
+            Q.qcDialog('Выполнить команду?', 3, function () { pluginHandler.quickcommands.qcRunNow(cmd); }, html);
             return false;
         }
         Q.qcRunNow(cmd);
@@ -1097,18 +1101,34 @@ module.exports.quickcommands = function (parent) {
     // submits it half-finished. Shipping a multi-line script as one self-decoding
     // line avoids that mode entirely (and keeps non-ASCII intact); the base64 is
     // built from UTF-8 bytes to match [Text.Encoding]::UTF8 on the other side.
+    obj.qcOutputText = function (cmd, value) {
+        if (typeof value != 'string' || (cmd.shell != 'cmd' && cmd.shell != 'ps')) return value;
+        var text = value.replace(/\r+\n/g, '\n');
+        if (cmd.shell == 'cmd') {
+            // The Windows banner precedes the switch to UTF-8.
+            text = text.replace(/^\uFEFF?\s*Microsoft Windows \[[^\n]*\]\n[^\n]*Microsoft[^\n]*\n\n?/i, '');
+            text = text.replace(/^(?:[A-Za-z]:\\[^>\n]*>)?@chcp 65001 >nul\n?/i, '');
+        }
+        return text;
+    };
+
     obj.qcCmds = function (cmd) {
+        if (cmd.shell == 'cmd') {
+            if (/^\s*@?chcp(?:\.com)?\s+\d+/i.test(cmd.command)) return cmd.command;
+            return '@chcp 65001 >nul\r\n' + cmd.command;
+        }
         if (cmd.shell != 'ps') return cmd.command;
-        if (cmd.command.indexOf('\n') == -1) return cmd.command + '\r\n';
+        var utf8 = '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); ';
+        if (cmd.command.indexOf('\n') == -1 && !/[^\x00-\x7F]/.test(cmd.command)) return utf8 + cmd.command + '\r\n';
         var bytes = new TextEncoder().encode(cmd.command), bin = '';
         for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        return "iex([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + btoa(bin) + "')))\r\n";
+        return utf8 + "iex([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + btoa(bin) + "')))\r\n";
     };
 
     // Silent run through the agent's "runcommands"; the result comes back via qcIntercept.
     obj.qcExec = function (cmd) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
-        if ((currentNode == null) || (currentNode.conn & 1) == 0) { Q.qcDialog('Quick commands', 1, null, 'The agent is not connected, so "' + Q.qcEsc(cmd.name) + '" cannot run right now.'); return; }
+        if ((currentNode == null) || (currentNode.conn & 1) == 0) { Q.qcDialog('Быстрые команды', 1, null, 'Агент не подключён. Команду "' + Q.qcEsc(cmd.name) + '" сейчас выполнить нельзя.'); return; }
         var types = { cmd: 1, ps: 2, sh: 3, agent: 4 };
         var rid = 'qc-' + Math.random().toString(36).substring(2, 12);
         var entry = { cmd: cmd, state: 'running', time: new Date().toLocaleTimeString(), start: Date.now(), output: '', rid: rid, nodeid: currentNode._id, name: currentNode.name };
@@ -1119,7 +1139,7 @@ module.exports.quickcommands = function (parent) {
         // runs (the reply only arrives when the shell exits), so collect it for live output.
         entry.collect = true;
         if (cmd.shell == 'agent') { entry.timer = setTimeout(function () { pluginHandler.quickcommands.qcFinish(rid, null); }, 4000); }
-        else { entry.timer = setTimeout(function () { var Q2 = pluginHandler.quickcommands, e2 = Q2.qcState().pending[rid]; if (e2) e2.canKill = true; Q2.qcFinish(rid, 'No reply from the agent after 5 minutes. The command is probably still running or waiting for input on the device and blocks further run commands. "Free the agent" kills it on the device.'); }, 300000); }
+        else { entry.timer = setTimeout(function () { var Q2 = pluginHandler.quickcommands, e2 = Q2.qcState().pending[rid]; if (e2) e2.canKill = true; Q2.qcFinish(rid, 'Агент не ответил за 5 минут. Возможно, команда всё ещё выполняется или ожидает ввода и блокирует следующие запуски. Кнопка "Освободить агент" остановит её на устройстве.'); }, 300000); }
         meshserver.send({ action: 'runcommands', nodeids: [currentNode._id], type: types[cmd.shell] || 1, cmds: Q.qcCmds(cmd), runAsUser: (cmd.runAs | 0), reply: true, responseid: rid });
         Q.qcRenderAll();
         Q.qcChipTick(true);
@@ -1134,12 +1154,12 @@ module.exports.quickcommands = function (parent) {
         if ((st.config == null) && (st.cfgReq !== true)) { st.cfgReq = true; setTimeout(function () { pluginHandler.quickcommands.qcRequestConfig(); }, 100); }
         if ((message.action == 'msg') && (message.type == 'runcommands') && (message.responseid != null) && st.pending[message.responseid]) {
             var pe = st.pending[message.responseid];
-            pe.output = (typeof message.result == 'string') ? message.result : JSON.stringify(message.result);
-            Q.qcFinish(message.responseid, pe.cancelling ? 'Cancelled - the command was stopped on the device.' : null);
+            pe.output = Q.qcOutputText(pe.cmd, typeof message.result == 'string' ? message.result : JSON.stringify(message.result));
+            Q.qcFinish(message.responseid, pe.cancelling ? 'Отменено. Команда остановлена на устройстве.' : null);
         } else if ((message.action == 'runcommands') && (message.responseid != null) && st.pending[message.responseid]) {
             var r = message.result;
             if (r == 'OK') { if (!st.pending[message.responseid].collect) { /* reply will follow */ } }
-            else { Q.qcFinish(message.responseid, (typeof r == 'string') ? r : 'Failed'); }
+            else { Q.qcFinish(message.responseid, (typeof r == 'string') ? r : 'Ошибка'); }
         } else if ((message.action == 'msg') && (message.type == 'console') && (typeof message.value == 'string')) {
             // Feedback from our own agent-console evals (kill, input) - not command output.
             if (message.value.indexOf('"quickcommands:') == 0) return;
@@ -1148,12 +1168,12 @@ module.exports.quickcommands = function (parent) {
             if (message.value.indexOf('Run commands can\'t execute, already busy') != -1) {
                 var newest = null;
                 for (var k in st.pending) { var e = st.pending[k]; if ((e.cmd.shell != 'agent') && (e.nodeid == message.nodeid) && ((Date.now() - e.start) < 15000) && ((newest == null) || (e.start > newest.start))) { newest = e; } }
-                if (newest != null) { newest.canKill = true; Q.qcFinish(newest.rid, 'The agent is still busy with an earlier run command - it executes one at a time and rejected this one. "Free the agent" kills the stuck command on the device.'); return; }
+                if (newest != null) { newest.canKill = true; Q.qcFinish(newest.rid, 'Агент занят предыдущей командой и отклонил новую. Кнопка "Освободить агент" остановит зависшую команду на устройстве.'); return; }
             }
             for (var k in st.pending) {
                 var e = st.pending[k];
                 if (e.collect && (e.nodeid == message.nodeid)) {
-                    e.output += message.value + '\n';
+                    e.output = Q.qcOutputText(e.cmd, e.output + message.value + (message.value.endsWith('\n') ? '' : '\n'));
                     // Live-update the output window when it is showing this run.
                     if (typeof xxdialogMode != 'undefined' && xxdialogMode) {
                         var pre = document.getElementById('qcOutPre');
@@ -1171,6 +1191,8 @@ module.exports.quickcommands = function (parent) {
         if (e.timer) clearTimeout(e.timer);
         e.ms = Date.now() - e.start;
         e.state = error ? 'error' : 'done';
+        if (/^access denied[.!]?$/i.test(error)) error = 'Доступ запрещён';
+        if (/^(agent |device )?not connected[.!]?$/i.test(error)) error = 'Нет связи с агентом';
         e.error = error;
         Q.qcLogSave();
         Q.qcRenderAll();
@@ -1178,7 +1200,7 @@ module.exports.quickcommands = function (parent) {
         if (typeof xxdialogMode != 'undefined' && xxdialogMode) {
             var pre = document.getElementById('qcOutPre');
             if (pre && (pre.getAttribute('data-rid') == rid)) {
-                pre.textContent = (e.output && e.output.length) ? e.output : '(no output)';
+                pre.textContent = (e.output && e.output.length) ? e.output : '(нет вывода)';
                 var stat = document.getElementById('qcOutStatus');
                 if (stat) { stat.innerHTML = error ? ('<span class="qcErr">' + Q.qcEsc(error) + '</span>') : ('<span class="qcOk">' + Q.qcFmtMs(e.ms) + '</span>'); }
                 var btns = document.getElementById('qcOutBtns');
@@ -1214,14 +1236,14 @@ module.exports.quickcommands = function (parent) {
     obj.qcCancelRun = function (rid) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
         var e = st.pending[rid]; if (e == null) return false;
-        if (e.cmd.shell == 'agent') { Q.qcFinish(rid, 'Cancelled.'); return false; }
+        if (e.cmd.shell == 'agent') { Q.qcFinish(rid, 'Отменено.'); return false; }
         if (e.cancelling) return false;
         e.cancelling = true;
         Q.qcSendKill(e.nodeid);
         if (e.timer) clearTimeout(e.timer);
-        e.timer = setTimeout(function () { pluginHandler.quickcommands.qcFinish(rid, 'Cancelled, but the agent did not confirm the kill (it needs agent console rights and a connected agent). The command may still be running and blocks further run commands until it ends or the agent restarts.'); }, 10000);
+        e.timer = setTimeout(function () { pluginHandler.quickcommands.qcFinish(rid, 'Агент не подтвердил остановку. Проверьте подключение и права на консоль агента. До завершения команды или перезапуска агента новые команды могут быть заблокированы.'); }, 10000);
         var pre = document.getElementById('qcOutPre');
-        if (pre && (pre.getAttribute('data-rid') == rid)) { var s2 = document.getElementById('qcOutStatus'); if (s2) s2.innerHTML = '<span class="qcMuted">cancelling…</span>'; }
+        if (pre && (pre.getAttribute('data-rid') == rid)) { var s2 = document.getElementById('qcOutStatus'); if (s2) s2.innerHTML = '<span class="qcMuted">отмена…</span>'; }
         Q.qcRenderChips();
         return false;
     };
@@ -1256,27 +1278,27 @@ module.exports.quickcommands = function (parent) {
     // "Free the agent": kill whatever run command is blocking it, whoever started it.
     obj.qcFreeAgent = function (btn, nodeid) {
         pluginHandler.quickcommands.qcSendKill(nodeid);
-        if (btn) { btn.value = 'Kill sent'; btn.disabled = true; }
+        if (btn) { btn.value = 'Запрос на остановку отправлен'; btn.disabled = true; }
         return false;
     };
 
     obj.qcButtonsHtml = function (e, idx) {
         var Q = pluginHandler.quickcommands;
         if (e.bulk) {
-            var y = '<input type="button" value="Copy" onclick="return pluginHandler.quickcommands.qcBulkCopy(\'' + Q.qcEsc(e.rid) + '\')" />';
-            if (e.state == 'running') { y += '&nbsp;<input type="button" value="Cancel" onclick="return pluginHandler.quickcommands.qcCancelRun(\'' + Q.qcEsc(e.rid) + '\')" />'; }
-            else if (e.canKill) { y += '&nbsp;<input type="button" value="Free the agent" title="Kills the stuck command on the device so the agent accepts run commands again (needs agent console rights)" onclick="return pluginHandler.quickcommands.qcFreeAgent(this,\'' + Q.qcEsc(e.nodeid) + '\')" />'; }
+            var y = '<input type="button" value="Копировать" onclick="return pluginHandler.quickcommands.qcBulkCopy(\'' + Q.qcEsc(e.rid) + '\')" />';
+            if (e.state == 'running') { y += '&nbsp;<input type="button" value="Отменить" onclick="return pluginHandler.quickcommands.qcCancelRun(\'' + Q.qcEsc(e.rid) + '\')" />'; }
+            else if (e.canKill) { y += '&nbsp;<input type="button" value="Освободить агент" title="Остановить зависшую команду на устройстве. Нужны права на консоль агента." onclick="return pluginHandler.quickcommands.qcFreeAgent(this,\'' + Q.qcEsc(e.nodeid) + '\')" />'; }
             // Only when this run's results overview still exists (not after a reload
             // or a newer group run).
             var b = pluginHandler.quickcommands.qcState().bulk;
-            if (b && b.byRid[e.rid]) { y += '&nbsp;<input type="button" value="Back to results" onclick="return pluginHandler.quickcommands.qcBulkBack()" />'; }
+            if (b && b.byRid[e.rid]) { y += '&nbsp;<input type="button" value="К результатам" onclick="return pluginHandler.quickcommands.qcBulkBack()" />'; }
             return y;
         }
-        var x = '<input type="button" value="Copy" onclick="return pluginHandler.quickcommands.qcCopyOutput(' + idx + ')" />';
-        if (e.state == 'running') { x += '&nbsp;<input type="button" value="Cancel" onclick="return pluginHandler.quickcommands.qcCancelRun(\'' + Q.qcEsc(e.rid) + '\')" />'; }
+        var x = '<input type="button" value="Копировать" onclick="return pluginHandler.quickcommands.qcCopyOutput(' + idx + ')" />';
+        if (e.state == 'running') { x += '&nbsp;<input type="button" value="Отменить" onclick="return pluginHandler.quickcommands.qcCancelRun(\'' + Q.qcEsc(e.rid) + '\')" />'; }
         else {
-            if (e.canKill) { x += '&nbsp;<input type="button" value="Free the agent" title="Kills the stuck command on the device so the agent accepts run commands again (needs agent console rights)" onclick="return pluginHandler.quickcommands.qcFreeAgent(this)" />'; }
-            x += '&nbsp;<input type="button" value="Run again" onclick="return pluginHandler.quickcommands.qcRunAgain(\'' + Q.qcEsc(e.cmd.id) + '\')" />';
+            if (e.canKill) { x += '&nbsp;<input type="button" value="Освободить агент" title="Остановить зависшую команду на устройстве. Нужны права на консоль агента." onclick="return pluginHandler.quickcommands.qcFreeAgent(this)" />'; }
+            x += '&nbsp;<input type="button" value="Повторить" onclick="return pluginHandler.quickcommands.qcRunAgain(\'' + Q.qcEsc(e.cmd.id) + '\')" />';
         }
         return x;
     };
@@ -1293,19 +1315,19 @@ module.exports.quickcommands = function (parent) {
         var e = st.log[idx]; if (e == null) return false;
         if (xxdialogMode) return false;
         if (e.state == 'done') { e.seen = true; Q.qcRenderChips(); }
-        var status = (e.state == 'error') ? '<span class="qcErr">' + Q.qcEsc(e.error) + '</span>' : (e.state == 'running' ? '<span class="qcMuted">running…</span>' : (e.state == 'typed' ? '<span class="qcMuted">typed into terminal</span>' : '<span class="qcOk">' + Q.qcFmtMs(e.ms) + '</span>'));
-        var runAs = ['as agent', 'as user if signed in', 'as user'][e.cmd.runAs | 0] || '';
-        var body = (e.output && e.output.length) ? Q.qcEsc(e.output) : '<span class="qcMuted">(no output' + (e.state == 'running' ? ' yet' : (e.cmd.shell == 'agent' ? ' captured; see the Console tab' : '')) + ')</span>';
+        var status = (e.state == 'error') ? '<span class="qcErr">' + Q.qcEsc(e.error) + '</span>' : (e.state == 'running' ? '<span class="qcMuted">выполняется…</span>' : (e.state == 'typed' ? '<span class="qcMuted">введено в терминал</span>' : '<span class="qcOk">' + Q.qcFmtMs(e.ms) + '</span>'));
+        var runAs = ['от имени агента', 'от имени пользователя, если он вошёл', 'от имени пользователя'][e.cmd.runAs | 0] || '';
+        var body = (e.output && e.output.length) ? Q.qcEsc(e.output) : '<span class="qcMuted">(нет вывода' + (e.state == 'running' ? ' пока' : (e.cmd.shell == 'agent' ? ', см. вкладку «Консоль»' : '')) + ')</span>';
         var buttons = Q.qcButtonsHtml(e, idx);
         var inputRow = ((e.state == 'running') && (e.cmd.shell != 'agent'))
-            ? '<div id="qcInRow" style="margin-top:8px;display:flex;gap:6px"><input type="text" id="qcInText" style="flex:1" placeholder="Answer the command\'s question (e.g. j or n) - also works before it appears" onkeydown="if(event.keyCode==13){event.preventDefault();pluginHandler.quickcommands.qcSendInput(\'' + Q.qcEsc(e.rid) + '\');return false;}" /><input type="button" value="Send" onclick="return pluginHandler.quickcommands.qcSendInput(\'' + Q.qcEsc(e.rid) + '\')" /></div>'
+            ? '<div id="qcInRow" style="margin-top:8px;display:flex;gap:6px"><input type="text" id="qcInText" style="flex:1" placeholder="Ответ на запрос команды (например, Y или N). Можно ввести заранее." onkeydown="if(event.keyCode==13){event.preventDefault();pluginHandler.quickcommands.qcSendInput(\'' + Q.qcEsc(e.rid) + '\');return false;}" /><input type="button" value="Отправить" onclick="return pluginHandler.quickcommands.qcSendInput(\'' + Q.qcEsc(e.rid) + '\')" /></div>'
             : '';
-        var html = '<div class="qcOutH"><span class="qcTag ' + e.cmd.shell + '">' + Q.qcEsc(e.cmd.shell == 'ps' ? 'PS' : e.cmd.shell.toUpperCase()) + '</span><b>' + Q.qcEsc(e.cmd.name) + '</b><span>on ' + Q.qcEsc(e.name || (currentNode ? currentNode.name : '')) + '</span><span class="qcGrow"></span><span id="qcOutStatus">' + status + '</span></div>'
+        var html = '<div class="qcOutH"><span class="qcTag ' + e.cmd.shell + '">' + Q.qcEsc(e.cmd.shell == 'ps' ? 'PS' : e.cmd.shell.toUpperCase().replace(/^AGENT$/, 'АГЕНТ')) + '</span><b>' + Q.qcEsc(e.cmd.name) + '</b><span>на ' + Q.qcEsc(e.name || (currentNode ? currentNode.name : '')) + '</span><span class="qcGrow"></span><span id="qcOutStatus">' + status + '</span></div>'
             + '<div class="qcOutH"><span class="qcC">' + Q.qcEsc(e.cmd.command.split(/\r?\n/)[0]) + '</span><span class="qcGrow"></span><span>' + runAs + '</span></div>'
             + '<pre class="qcOut" id="qcOutPre"' + (e.rid ? (' data-rid="' + Q.qcEsc(e.rid) + '"') : '') + '>' + body + '</pre>'
             + inputRow
             + '<div style="margin-top:8px;text-align:right" id="qcOutBtns">' + buttons + '</div>';
-        Q.qcDialog('Quick command', 1, null, html, true);
+        Q.qcDialog('Быстрая команда', 1, null, html, true);
         return false;
     };
 
@@ -1327,7 +1349,7 @@ module.exports.quickcommands = function (parent) {
     // Interactive run: switch to the Terminal tab, connect if needed, type the command.
     obj.qcTypeIntoTerminal = function (cmd) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
-        if ((currentNode == null) || (currentNode.conn & 1) == 0) { Q.qcDialog('Quick commands', 1, null, 'The agent is not connected, so the terminal cannot be opened.'); return; }
+        if ((currentNode == null) || (currentNode.conn & 1) == 0) { Q.qcDialog('Быстрые команды', 1, null, 'Агент не подключён. Открыть терминал невозможно.'); return; }
         if (xxcurrentView != 12) { go(12); }
         var entry = { cmd: cmd, state: 'typed', time: new Date().toLocaleTimeString(), start: Date.now(), output: '', nodeid: currentNode._id, name: currentNode.name };
         st.log.unshift(entry); if (st.log.length > 50) st.log.pop();
@@ -1338,13 +1360,13 @@ module.exports.quickcommands = function (parent) {
         if ((typeof terminal == 'undefined') || (terminal == null)) {
             var opts = {};
             if ((cmd.shell == 'ps') && isWindowsNode(currentNode)) { opts.protocol = 6; } // PowerShell
-            try { connectTerminal(null, 1, opts); } catch (ex) { console.log('quickcommands: connectTerminal failed', ex); return; }
+            try { connectTerminal(null, 1, opts); } catch (ex) { console.log('quickcommands: connectTerminal ошибка', ex); return; }
         }
         var tries = 0;
         var wait = setInterval(function () {
             tries++;
             if ((typeof terminal != 'undefined') && (terminal != null) && (terminal.State == 3)) { clearInterval(wait); setTimeout(send, 600); }
-            else if ((tries > 80) || (typeof terminal == 'undefined') || (terminal == null && tries > 4)) { clearInterval(wait); entry.state = 'error'; entry.error = 'Terminal did not connect'; Q.qcRenderLog(); }
+            else if ((tries > 80) || (typeof terminal == 'undefined') || (terminal == null && tries > 4)) { clearInterval(wait); entry.state = 'error'; entry.error = 'Не удалось подключиться к терминалу'; Q.qcRenderLog(); }
         }, 250);
     };
 
@@ -1374,8 +1396,8 @@ module.exports.quickcommands = function (parent) {
                 // The modern UI's toolbar buttons are Bootstrap; matching their
                 // classes gives the same height and the same gap to the next control.
                 b.className = (typeof showModal === 'function') ? (ga.className + ' qcDevBtnBs').replace('btn-primary', 'btn-secondary') : 'qcDevBtn';
-                b.title = 'Run a quick command on all selected devices';
-                b.innerHTML = '<span class="qcZap">⚡</span>Quick Commands';
+                b.title = 'Выполнить команду на выбранных устройствах';
+                b.innerHTML = '<span class="qcZap">⚡</span>Быстрые команды';
                 b.disabled = ga.disabled;
                 b.onclick = function () { return pluginHandler.quickcommands.qcDevicesBtnClick(); };
                 if (typeof showModal === 'function') { b.className = b.className.replace(' me-1', ''); }
@@ -1405,7 +1427,7 @@ module.exports.quickcommands = function (parent) {
                     try {
                         var sel = document.getElementById('d2groupop'), st2 = pluginHandler.quickcommands.qcState();
                         if (sel && (st2.config != null) && st2.config.commands.length) {
-                            var o = document.createElement('option'); o.value = '990'; o.textContent = '⚡ Run quick command';
+                            var o = document.createElement('option'); o.value = '990'; o.textContent = '⚡ Выполнить быструю команду';
                             sel.appendChild(o);
                         }
                     } catch (e) { }
@@ -1431,7 +1453,7 @@ module.exports.quickcommands = function (parent) {
                 var hr = document.createElement('hr'); hr.id = 'qcCxSplit'; hr.style.display = 'none'; cm.appendChild(hr);
                 var it = document.createElement('div');
                 it.id = 'qcCxItem'; it.className = 'cmtext'; it.style.display = 'none';
-                it.innerHTML = '<span class="qcZap">⚡</span> Quick Commands<span class="qcCxArr">▸</span>';
+                it.innerHTML = '<span class="qcZap">⚡</span> Быстрые команды<span class="qcCxArr">▸</span>';
                 it.onclick = function () { return pluginHandler.quickcommands.qcCxToggleFly(true); };
                 it.onmouseenter = function () { pluginHandler.quickcommands.qcCxToggleFly(false); };
                 cm.appendChild(it);
@@ -1496,7 +1518,7 @@ module.exports.quickcommands = function (parent) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
         var ids = (typeof getCheckedDevices == 'function') ? getCheckedDevices() : [];
         if (ids.length == 0) return false;
-        if (st.config == null) { Q.qcRequestConfig(); Q.qcDialog('Quick Commands', 1, null, 'The commands are still loading - try again in a moment.'); return false; }
+        if (st.config == null) { Q.qcRequestConfig(); Q.qcDialog('Быстрые команды', 1, null, 'Команды ещё загружаются. Повторите попытку чуть позже.'); return false; }
         return Q.qcPickerOpen(ids);
     };
 
@@ -1515,17 +1537,17 @@ module.exports.quickcommands = function (parent) {
             devs.push(n);
             if (isWindowsNode(n)) { win++; } else if (pluginHandler.quickcommands.qcIsMacNode(n)) { mac++; } else { nix++; }
         });
-        var chips = '<div class="qcChips"><span class="qcChip"><b>' + devs.length + '</b> device' + (devs.length == 1 ? '' : 's') + '</span>'
+        var chips = '<div class="qcChips"><span class="qcChip"><b>' + devs.length + '</b> устр.</span>'
             + (win ? ('<span class="qcChip"><b>' + win + '</b> Windows</span>') : '')
             + (mac ? ('<span class="qcChip"><b>' + mac + '</b> macOS</span>') : '')
             + (nix ? ('<span class="qcChip"><b>' + nix + '</b> Linux / BSD</span>') : '')
-            + (offline ? ('<span class="qcChip">' + offline + ' offline - skipped</span>') : '')
-            + (norights ? ('<span class="qcChip">' + norights + ' without run rights - skipped</span>') : '')
-            + (noagent ? ('<span class="qcChip">' + noagent + ' without agent - skipped</span>') : '') + '</div>';
+            + (offline ? ('<span class="qcChip">' + offline + ' пропущено — нет связи</span>') : '')
+            + (norights ? ('<span class="qcChip">' + norights + ' пропущено — нет прав на запуск</span>') : '')
+            + (noagent ? ('<span class="qcChip">' + noagent + ' пропущено — нет агента</span>') : '') + '</div>';
         var single = (devs.length == 1);
-        var title = 'Quick Commands - ' + (single ? devs[0].name : (devs.length + ' devices'));
+        var title = 'Быстрые команды - ' + (single ? devs[0].name : (devs.length + ' устр.'));
         if (devs.length == 0) {
-            Q.qcDialog('Quick Commands', 1, null, chips + '<div class="qcEmpty">None of the selected devices can run commands right now - they must be connected agents you have the "run commands" right on.</div>');
+            Q.qcDialog('Быстрые команды', 1, null, chips + '<div class="qcEmpty">Нет доступных устройств. Для запуска нужны подключённый агент и право "Выполнение команд" на устройстве.</div>');
             return false;
         }
         st.picker = { match: {}, count: devs.length };
@@ -1534,14 +1556,14 @@ module.exports.quickcommands = function (parent) {
         var x = chips;
         Q.qcGroupsFor(cmds).forEach(function (g) {
             var gcol = (st.config.groupColors && st.config.groupColors[g.name]) || '';
-            x += '<div class="qcPickH">' + (gcol ? ('<span class="qcDot qcc-' + gcol + '"></span>') : '') + Q.qcEsc(g.name || 'Commands') + '</div><div class="qcPickWrap">';
+            x += '<div class="qcPickH">' + (gcol ? ('<span class="qcDot qcc-' + gcol + '"></span>') : '') + Q.qcEsc(g.name || 'Команды') + '</div><div class="qcPickWrap">';
             g.commands.forEach(function (c) {
                 var m = [];
                 devs.forEach(function (n) { if (Q.qcApplicableTo(c, n)) m.push(n._id); });
                 st.picker.match[c.id] = m;
                 var col = Q.qcColorOf(c);
                 var cls = 'qcKey' + (c.confirm ? ' danger' : '') + (c.mode == 'terminal' ? ' termMode' : '') + (col ? ' qcc-' + col : '');
-                var ann = (c.mode == 'terminal') ? 'opens the terminal' : (single ? '' : (m.length ? ('runs on ' + m.length + ' of ' + devs.length) : 'no matching device'));
+                var ann = (c.mode == 'terminal') ? 'откроет терминал' : (single ? '' : (m.length ? ('доступно на ' + m.length + ' из ' + devs.length) : 'нет подходящих устройств'));
                 x += '<button type="button" class="' + cls + '"' + (m.length ? '' : ' disabled') + ' title="' + Q.qcEsc((c.description ? c.description + '\n' : '') + c.command) + '" onclick="return pluginHandler.quickcommands.qcPickerRun(\'' + Q.qcEsc(c.id) + '\')">'
                     + '<span class="qcN">' + Q.qcTagsHtml(c) + Q.qcEsc(c.name) + '</span>'
                     + '<span class="qcC">' + Q.qcEsc(c.command.split(/\r?\n/)[0]) + '</span>'
@@ -1550,8 +1572,8 @@ module.exports.quickcommands = function (parent) {
             });
             x += '</div>';
         });
-        if (hiddenTerm > 0) { x += '<div class="qcMini" style="margin-top:10px;text-align:left">' + hiddenTerm + ' terminal command' + (hiddenTerm == 1 ? ' is' : 's are') + ' not shown - they type into an open terminal and only work on a single device.</div>'; }
-        if (!single) { x += '<div class="qcMini" style="margin-top:6px;text-align:left">Commands run only on devices with a matching operating system.</div>'; }
+        if (hiddenTerm > 0) { x += '<div class="qcMini" style="margin-top:10px;text-align:left">Скрыто терминальных команд: ' + hiddenTerm + '. Они доступны только при выборе одного устройства.</div>'; }
+        if (!single) { x += '<div class="qcMini" style="margin-top:6px;text-align:left">Команды выполняются только на устройствах с подходящей ОС.</div>'; }
         Q.qcDialog(title, 1, null, x, true);
         return false;
     };
@@ -1563,19 +1585,19 @@ module.exports.quickcommands = function (parent) {
         if (cmd == null) return false;
         var ids = p.match[cmd.id] || []; if (ids.length == 0) return false;
         var skipped = p.count - ids.length;
-        var note = skipped ? (skipped + ' selected device' + (skipped == 1 ? ' was' : 's were') + ' skipped - the command does not apply to their operating system.') : '';
+        var note = skipped ? ('Пропущено устройств: ' + skipped + '. Команда не подходит для их ОС.') : '';
         return Q.qcAfterDialog(function () {
             var Q2 = pluginHandler.quickcommands;
             if (cmd.mode == 'terminal') { Q2.qcTermRunOnNode(cmd, ids[0]); return; }
             if (cmd.confirm) {
                 var names = [];
                 ids.forEach(function (nid) { var n = getNodeFromId(nid); if (n) names.push(n.name); });
-                var shown = names.slice(0, 8).join(', ') + ((names.length > 8) ? (' +' + (names.length - 8) + ' more') : '');
-                var html = '<div class="qcOutH">' + Q2.qcTagsHtml(cmd) + '<b>' + Q2.qcEsc(cmd.name) + '</b><span>on ' + ids.length + ' device' + (ids.length == 1 ? '' : 's') + '</span></div>'
+                var shown = names.slice(0, 8).join(', ') + ((names.length > 8) ? (' +' + (names.length - 8) + ' устр.') : '');
+                var html = '<div class="qcOutH">' + Q2.qcTagsHtml(cmd) + '<b>' + Q2.qcEsc(cmd.name) + '</b><span>на ' + ids.length + ' устр.</span></div>'
                     + '<pre class="qcOut" style="max-height:120px">' + Q2.qcEsc(cmd.command) + '</pre>'
                     + '<div class="qcMini" style="margin-top:6px;text-align:left">' + Q2.qcEsc(shown) + '</div>'
                     + (cmd.description ? '<div class="qcMini" style="margin-top:6px;text-align:left">' + Q2.qcEsc(cmd.description) + '</div>' : '');
-                Q2.qcDialog('Run this command?', 3, function () { pluginHandler.quickcommands.qcBulkRun(cmd, ids, note); }, html);
+                Q2.qcDialog('Выполнить команду?', 3, function () { pluginHandler.quickcommands.qcBulkRun(cmd, ids, note); }, html);
             } else { Q2.qcBulkRun(cmd, ids, note); }
         });
     };
@@ -1593,7 +1615,7 @@ module.exports.quickcommands = function (parent) {
             st.pending[rid] = e; st.bulk.runs.push(rid); st.bulk.byRid[rid] = e;
             st.log.unshift(e); if (st.log.length > 50) st.log.pop(); // group runs land in the device's run log too
             if (cmd.shell == 'agent') { e.timer = setTimeout(function () { pluginHandler.quickcommands.qcFinish(rid, null); }, 4000); }
-            else { e.timer = setTimeout(function () { var Q2 = pluginHandler.quickcommands, e2 = Q2.qcState().pending[rid]; if (e2) e2.canKill = true; Q2.qcFinish(rid, 'No reply from the agent after 5 minutes. The command is probably still running or waiting for input on the device and blocks further run commands. "Free the agent" kills it on the device.'); }, 300000); }
+            else { e.timer = setTimeout(function () { var Q2 = pluginHandler.quickcommands, e2 = Q2.qcState().pending[rid]; if (e2) e2.canKill = true; Q2.qcFinish(rid, 'Агент не ответил за 5 минут. Возможно, команда всё ещё выполняется или ожидает ввода и блокирует следующие запуски. Кнопка "Освободить агент" остановит её на устройстве.'); }, 300000); }
             meshserver.send({ action: 'runcommands', nodeids: [id], type: types[cmd.shell] || 1, cmds: Q.qcCmds(cmd), runAsUser: (cmd.runAs | 0), reply: true, responseid: rid });
         });
         Q.qcLogSave();
@@ -1621,13 +1643,13 @@ module.exports.quickcommands = function (parent) {
         var Q = pluginHandler.quickcommands, st = Q.qcState();
         var short = function (err) {
             err = err || '';
-            if (/already busy|still busy/i.test(err)) return 'agent busy';
-            if (/not connected/i.test(err)) return 'not connected';
-            if (/No reply/i.test(err)) return 'no reply';
-            if (/^Cancelled/i.test(err)) return 'cancelled';
-            if (/reloaded/i.test(err)) return 'reloaded';
-            if (/Access denied/i.test(err)) return 'access denied';
-            return 'failed';
+            if (/already busy|still busy|агент занят/i.test(err)) return 'агент занят';
+            if (/not connected|нет связи/i.test(err)) return 'нет связи';
+            if (/No reply|не ответил/i.test(err)) return 'нет ответа';
+            if (/^Cancelled|^отменено|не подтвердил/i.test(err)) return 'отменено';
+            if (/reloaded|перезагружена/i.test(err)) return 'страница перезагружена';
+            if (/Access denied|доступ запрещён/i.test(err)) return 'доступ запрещён';
+            return 'ошибка';
         };
         var fmtEl = function (start) { var sec = Math.max(0, Math.floor((Date.now() - start) / 1000)); return Math.floor(sec / 60) + ':' + ('0' + (sec % 60)).slice(-2); };
         if (scope == 'bulk') {
@@ -1636,11 +1658,11 @@ module.exports.quickcommands = function (parent) {
             var oldest = null; b.runs.forEach(function (rid) { var e = b.byRid[rid]; if ((e.state == 'running') && ((oldest == null) || (e.start < oldest.start))) oldest = e; });
             var target = one || null;
             if (c.run) {
-                return { state: 'running', name: b.cmd.name, time: (one ? (one.cancelling ? 'cancelling…' : (one.name + ' · ' + fmtEl(one.start))) : ((c.ok + c.err) + '/' + total + ' · ' + fmtEl(oldest.start))), entry: target, bulk: true, live: oldest, title: b.cmd.name + ' on ' + total + ' device' + (total == 1 ? '' : 's') + ' - click for the results' };
+                return { state: 'running', name: b.cmd.name, time: (one ? (one.cancelling ? 'отмена…' : (one.name + ' · ' + fmtEl(one.start))) : ((c.ok + c.err) + '/' + total + ' · ' + fmtEl(oldest.start))), entry: target, bulk: true, live: oldest, title: b.cmd.name + ' на ' + total + ' устр. — нажмите для просмотра результатов' };
             }
             if (total == 1 && one && one.seen) return null;
-            if (c.err) return { state: 'err', name: b.cmd.name, time: (one ? short(one.error) : (c.err + ' of ' + total + ' failed')), entry: target, bulk: true, title: 'Click for the results, × clears the run' };
-            return { state: 'ok', name: b.cmd.name, time: (one ? Q.qcFmtMs(one.ms) : (c.ok + ' done')), entry: target, bulk: true, title: 'Click for the results, × clears the run' };
+            if (c.err) return { state: 'err', name: b.cmd.name, time: (one ? short(one.error) : (c.err + ' из ' + total + ' с ошибкой')), entry: target, bulk: true, title: 'Нажмите для просмотра результатов, × скроет запуск' };
+            return { state: 'ok', name: b.cmd.name, time: (one ? Q.qcFmtMs(one.ms) : (c.ok + ' выполнено')), entry: target, bulk: true, title: 'Нажмите для просмотра результатов, × скроет запуск' };
         }
         if (st.nodeid == null) return null;
         var pend = [], fin = [];
@@ -1649,13 +1671,13 @@ module.exports.quickcommands = function (parent) {
         if (pend.length) {
             var old = pend.reduce(function (x, y) { return (x.start < y.start) ? x : y; });
             var newest = pend.reduce(function (x, y) { return (x.start > y.start) ? x : y; });
-            return { state: 'running', name: (pend.length > 1) ? (pend.length + ' running') : old.cmd.name, time: (old.cancelling ? 'cancelling…' : fmtEl(old.start)), entry: newest, live: old, title: old.cmd.name + ' - click for the live output' };
+            return { state: 'running', name: (pend.length > 1) ? (pend.length + ' выполняется') : old.cmd.name, time: (old.cancelling ? 'отмена…' : fmtEl(old.start)), entry: newest, live: old, title: old.cmd.name + ' — нажмите для просмотра вывода в реальном времени' };
         }
         if (fin.length) {
             var worst = fin.some(function (f) { return f.state == 'error'; }), last = fin[0];
-            var nm = (fin.length > 1) ? (fin.length + ' finished') : last.cmd.name;
-            var tm = worst ? ((fin.length > 1) ? (fin.filter(function (f) { return f.state == 'error'; }).length + ' failed') : short(last.error)) : Q.qcFmtMs(last.ms);
-            return { state: worst ? 'err' : 'ok', name: nm, time: tm, entry: last, title: (worst ? (last.error || 'failed') : 'finished') + ' - click for the output, × clears' };
+            var nm = (fin.length > 1) ? (fin.length + ' завершено') : last.cmd.name;
+            var tm = worst ? ((fin.length > 1) ? (fin.filter(function (f) { return f.state == 'error'; }).length + ' с ошибкой') : short(last.error)) : Q.qcFmtMs(last.ms);
+            return { state: worst ? 'err' : 'ok', name: nm, time: tm, entry: last, title: (worst ? (last.error || 'ошибка') : 'завершено') + ' — нажмите для просмотра вывода, × скроет запуск' };
         }
         return null;
     };
@@ -1671,7 +1693,7 @@ module.exports.quickcommands = function (parent) {
             + ' onmouseenter="return pluginHandler.quickcommands.qcPeekShow(\'' + scope + '\',this)" onmouseleave="return pluginHandler.quickcommands.qcPeekHide()"'
             + ' onfocus="return pluginHandler.quickcommands.qcPeekShow(\'' + scope + '\',this)" onblur="return pluginHandler.quickcommands.qcPeekHide()">'
             + g + '<span class="qcChipN">' + Q.qcEsc(name) + '</span><span class="qcChipT" aria-hidden="true">' + Q.qcEsc(info.time) + '</span>'
-            + ((info.state != 'running') ? '<span class="qcChipX" title="Clear">×</span>' : '') + '</button>';
+            + ((info.state != 'running') ? '<span class="qcChipX" title="Очистить">×</span>' : '') + '</button>';
     };
 
     obj.qcChipClick = function (ev, scope) {
@@ -1729,19 +1751,19 @@ module.exports.quickcommands = function (parent) {
         if ((scope == 'bulk') && (info.entry == null) && st.bulk) {
             var b = st.bulk, rows = b.runs.map(function (rid) { return b.byRid[rid]; });
             rows.sort(function (x, y) { var r = function (e) { return (e.state == 'error') ? 0 : ((e.state == 'running') ? 1 : 2); }; return r(x) - r(y); });
-            out = '<div class="qcPeekH">' + Q.qcEsc(b.cmd.name) + ' on ' + rows.length + ' devices</div>';
+            out = '<div class="qcPeekH">' + Q.qcEsc(b.cmd.name) + ' на ' + rows.length + ' устр.</div>';
             rows.slice(0, 5).forEach(function (e) {
                 var mark = (e.state == 'running') ? '<span class="qcPeekRun">…</span>' : ((e.state == 'done') ? '<span class="qcPeekOk">✓</span>' : '<span class="qcPeekErr">✗</span>');
-                var tail = (e.state == 'running') ? '' : ((e.state == 'done') ? Q.qcFmtMs(e.ms) : (e.error || 'failed'));
+                var tail = (e.state == 'running') ? '' : ((e.state == 'done') ? Q.qcFmtMs(e.ms) : (e.error || 'ошибка'));
                 out += mark + ' ' + Q.qcEsc(e.name) + (tail ? ('  ' + Q.qcEsc(tail.length > 60 ? tail.substring(0, 59) + '…' : tail)) : '') + '\n';
             });
-            if (rows.length > 5) out += '<span class="qcPeekH">+ ' + (rows.length - 5) + ' more</span>';
+            if (rows.length > 5) out += '<span class="qcPeekH">+ ' + (rows.length - 5) + ' устр.</span>';
             return out.replace(/\n$/, '');
         }
         var e = info.live || info.entry; if (e == null) return '';
-        out = '<div class="qcPeekH">' + Q.qcEsc(e.cmd.name) + ((scope == 'bulk') ? (' on ' + Q.qcEsc(e.name || '')) : '') + '</div>';
+        out = '<div class="qcPeekH">' + Q.qcEsc(e.cmd.name) + ((scope == 'bulk') ? (' на ' + Q.qcEsc(e.name || '')) : '') + '</div>';
         var lines = (e.output || '').replace(/\r/g, '').split('\n').filter(function (l) { return l.trim().length; });
-        if (lines.length == 0) { out += '<span class="qcPeekH">' + ((e.state == 'running') ? '(no output yet)' : (e.state == 'error' ? Q.qcEsc(e.error || 'failed') : '(no output)')) + '</span>'; }
+        if (lines.length == 0) { out += '<span class="qcPeekH">' + ((e.state == 'running') ? '(пока нет вывода)' : (e.state == 'error' ? Q.qcEsc(e.error || 'ошибка') : '(нет вывода)')) + '</span>'; }
         else { out += lines.slice(-5).map(function (l) { return Q.qcEsc(l.length > 120 ? l.substring(0, 119) + '…' : l); }).join('\n'); }
         return out;
     };
@@ -1771,8 +1793,8 @@ module.exports.quickcommands = function (parent) {
         if (b == null) return '';
         var run = 0, ok = 0, err = 0;
         b.runs.forEach(function (rid) { var e = b.byRid[rid]; if (e.state == 'running') run++; else if (e.state == 'done') ok++; else err++; });
-        if (run) return '<span class="qcMuted">' + run + ' running…</span>';
-        return '<span class="qcOk">' + ok + ' done</span>' + (err ? ('&nbsp;<span class="qcErr">' + err + ' failed</span>') : '');
+        if (run) return '<span class="qcMuted">' + run + ' выполняется…</span>';
+        return '<span class="qcOk">' + ok + ' выполнено</span>' + (err ? ('&nbsp;<span class="qcErr">' + err + ' с ошибкой</span>') : '');
     };
 
     obj.qcBulkResults = function () {
@@ -1784,7 +1806,7 @@ module.exports.quickcommands = function (parent) {
             + '<div class="qcOutH"><span class="qcC">' + Q.qcEsc(b.cmd.command.split(/\r?\n/)[0]) + '</span></div>'
             + '<div class="qcBulkList">' + rows + '</div>'
             + (b.note ? ('<div class="qcMini" style="margin-top:6px;text-align:left">' + Q.qcEsc(b.note) + '</div>') : '');
-        Q.qcDialog('Quick command - ' + b.runs.length + ' device' + (b.runs.length == 1 ? '' : 's'), 1, null, x, true);
+        Q.qcDialog('Быстрая команда - ' + b.runs.length + ' устр.', 1, null, x, true);
         return false;
     };
 
@@ -1795,9 +1817,9 @@ module.exports.quickcommands = function (parent) {
     obj.qcBulkRowHtml = function (e) {
         var Q = pluginHandler.quickcommands;
         var stat = (e.state == 'running') ? '<span class="qcBS"><span class="qcSpin"></span></span>' : ((e.state == 'done') ? '<span class="qcBS qcOk">✓</span>' : '<span class="qcBS qcErr">✗</span>');
-        var meta = (e.state == 'running') ? (e.cancelling ? 'cancelling…' : 'running…') : ((e.state == 'done') ? Q.qcFmtMs(e.ms) : ('<span class="qcErr" title="' + Q.qcEsc(e.error || '') + '">failed</span>'));
-        var links = '<span class="qcGrow"></span><span class="qcLink" onclick="return pluginHandler.quickcommands.qcBulkShow(\'' + Q.qcEsc(e.rid) + '\')">View output</span>';
-        if (e.state == 'running') { links += '&nbsp;&nbsp;<span class="qcLink" onclick="return pluginHandler.quickcommands.qcCancelRun(\'' + Q.qcEsc(e.rid) + '\')">Cancel</span>'; }
+        var meta = (e.state == 'running') ? (e.cancelling ? 'отмена…' : 'выполняется…') : ((e.state == 'done') ? Q.qcFmtMs(e.ms) : ('<span class="qcErr" title="' + Q.qcEsc(e.error || '') + '">ошибка</span>'));
+        var links = '<span class="qcGrow"></span><span class="qcLink" onclick="return pluginHandler.quickcommands.qcBulkShow(\'' + Q.qcEsc(e.rid) + '\')">Посмотреть вывод</span>';
+        if (e.state == 'running') { links += '&nbsp;&nbsp;<span class="qcLink" onclick="return pluginHandler.quickcommands.qcCancelRun(\'' + Q.qcEsc(e.rid) + '\')">Отменить</span>'; }
         return stat + '<span class="qcBN" title="' + Q.qcEsc(e.name) + '">' + Q.qcEsc(e.name) + '</span><span class="qcMuted">' + meta + '</span>' + links;
     };
 
@@ -1819,18 +1841,18 @@ module.exports.quickcommands = function (parent) {
         if (e.state == 'done') { e.seen = true; Q.qcRenderChips(); }
         return Q.qcAfterDialog(function () {
             var Q2 = pluginHandler.quickcommands;
-            var status = (e.state == 'error') ? ('<span class="qcErr">' + Q2.qcEsc(e.error) + '</span>') : ((e.state == 'running') ? '<span class="qcMuted">running…</span>' : ('<span class="qcOk">' + Q2.qcFmtMs(e.ms) + '</span>'));
-            var body = (e.output && e.output.length) ? Q2.qcEsc(e.output) : ('<span class="qcMuted">(no output' + (e.state == 'running' ? ' yet' : (e.cmd.shell == 'agent' ? ' captured; see the Console tab' : '')) + ')</span>');
+            var status = (e.state == 'error') ? ('<span class="qcErr">' + Q2.qcEsc(e.error) + '</span>') : ((e.state == 'running') ? '<span class="qcMuted">выполняется…</span>' : ('<span class="qcOk">' + Q2.qcFmtMs(e.ms) + '</span>'));
+            var body = (e.output && e.output.length) ? Q2.qcEsc(e.output) : ('<span class="qcMuted">(нет вывода' + (e.state == 'running' ? ' пока' : (e.cmd.shell == 'agent' ? ', см. вкладку «Консоль»' : '')) + ')</span>');
             var inputRow = ((e.state == 'running') && (e.cmd.shell != 'agent'))
-                ? '<div id="qcInRow" style="margin-top:8px;display:flex;gap:6px"><input type="text" id="qcInText" style="flex:1" placeholder="Answer the command\'s question (e.g. j or n) - also works before it appears" onkeydown="if(event.keyCode==13){event.preventDefault();pluginHandler.quickcommands.qcSendInput(\'' + Q2.qcEsc(e.rid) + '\');return false;}" /><input type="button" value="Send" onclick="return pluginHandler.quickcommands.qcSendInput(\'' + Q2.qcEsc(e.rid) + '\')" /></div>'
+                ? '<div id="qcInRow" style="margin-top:8px;display:flex;gap:6px"><input type="text" id="qcInText" style="flex:1" placeholder="Ответ на запрос команды (например, Y или N). Можно ввести заранее." onkeydown="if(event.keyCode==13){event.preventDefault();pluginHandler.quickcommands.qcSendInput(\'' + Q2.qcEsc(e.rid) + '\');return false;}" /><input type="button" value="Отправить" onclick="return pluginHandler.quickcommands.qcSendInput(\'' + Q2.qcEsc(e.rid) + '\')" /></div>'
                 : '';
-            var html = '<div class="qcOutH">' + Q2.qcTagsHtml(e.cmd) + '<b>' + Q2.qcEsc(e.cmd.name) + '</b><span>on ' + Q2.qcEsc(e.name) + '</span><span class="qcGrow"></span><span id="qcOutStatus">' + status + '</span></div>'
+            var html = '<div class="qcOutH">' + Q2.qcTagsHtml(e.cmd) + '<b>' + Q2.qcEsc(e.cmd.name) + '</b><span>на ' + Q2.qcEsc(e.name) + '</span><span class="qcGrow"></span><span id="qcOutStatus">' + status + '</span></div>'
                 + '<div class="qcOutH"><span class="qcC">' + Q2.qcEsc(e.cmd.command.split(/\r?\n/)[0]) + '</span></div>'
                 + '<pre class="qcOut" id="qcOutPre" data-rid="' + Q2.qcEsc(e.rid) + '">' + body + '</pre>'
                 + inputRow
                 + '<div style="margin-top:8px;text-align:right" id="qcOutBtns">' + Q2.qcButtonsHtml(e, -1) + '</div>';
             // OK leads back to the results overview instead of just closing.
-            Q2.qcDialog('Quick command', 1, function () { pluginHandler.quickcommands.qcBulkBack(); }, html, true);
+            Q2.qcDialog('Быстрая команда', 1, function () { pluginHandler.quickcommands.qcBulkBack(); }, html, true);
         });
     };
 
@@ -1883,15 +1905,15 @@ module.exports.quickcommands = function (parent) {
         var x = '';
         Q.qcGroupsFor(cmds).forEach(function (g) {
             var gcol = (st.config.groupColors && st.config.groupColors[g.name]) || '';
-            x += '<div class="qcMenuH">' + (gcol ? ('<span class="qcDot qcc-' + gcol + '"></span>') : '') + Q.qcEsc(g.name || 'Commands') + '</div>';
+            x += '<div class="qcMenuH">' + (gcol ? ('<span class="qcDot qcc-' + gcol + '"></span>') : '') + Q.qcEsc(g.name || 'Команды') + '</div>';
             g.commands.forEach(function (c) {
                 var col = Q.qcColorOf(c);
-                x += '<button type="button" class="qcMenuI' + (c.confirm ? ' danger' : '') + (c.mode == 'terminal' ? ' termMode' : '') + (col ? ' qcc-' + col : '') + '" title="' + Q.qcEsc((c.description ? c.description + '\n' : '') + c.command + (c.mode == 'terminal' ? '\n(typed into the terminal)' : '')) + '" onclick="return pluginHandler.quickcommands.qcCxRun(\'' + Q.qcEsc(c.id) + '\')">'
+                x += '<button type="button" class="qcMenuI' + (c.confirm ? ' danger' : '') + (c.mode == 'terminal' ? ' termMode' : '') + (col ? ' qcc-' + col : '') + '" title="' + Q.qcEsc((c.description ? c.description + '\n' : '') + c.command + (c.mode == 'terminal' ? '\n(ввод в терминал)' : '')) + '" onclick="return pluginHandler.quickcommands.qcCxRun(\'' + Q.qcEsc(c.id) + '\')">'
                     + '<span class="qcN">' + Q.qcTagsHtml(c) + Q.qcEsc(c.name) + '</span>'
                     + '<span class="qcC">' + Q.qcEsc(c.command.split(/\r?\n/)[0]) + '</span></button>';
             });
         });
-        x += '<div class="qcMenuF"><span class="qcLink" onclick="return pluginHandler.quickcommands.qcCxAll()">All commands…</span></div>';
+        x += '<div class="qcMenuF"><span class="qcLink" onclick="return pluginHandler.quickcommands.qcCxAll()">Все команды…</span></div>';
         fly.innerHTML = x;
         fly.style.display = 'block';
         var r = it.getBoundingClientRect();
@@ -1926,10 +1948,10 @@ module.exports.quickcommands = function (parent) {
         if (cmd.mode == 'terminal') { return Q.qcTermRunOnNode(cmd, nodeid); }
         if (cmd.confirm) {
             var node = getNodeFromId(nodeid);
-            var html = '<div class="qcOutH">' + Q.qcTagsHtml(cmd) + '<b>' + Q.qcEsc(cmd.name) + '</b><span>on ' + Q.qcEsc(node ? node.name : '') + '</span></div>'
+            var html = '<div class="qcOutH">' + Q.qcTagsHtml(cmd) + '<b>' + Q.qcEsc(cmd.name) + '</b><span>на ' + Q.qcEsc(node ? node.name : '') + '</span></div>'
                 + '<pre class="qcOut" style="max-height:120px">' + Q.qcEsc(cmd.command) + '</pre>'
                 + (cmd.description ? '<div class="qcMini" style="margin-top:6px;text-align:left">' + Q.qcEsc(cmd.description) + '</div>' : '');
-            Q.qcDialog('Run this command?', 3, function () { pluginHandler.quickcommands.qcBulkRun(cmd, [nodeid]); }, html);
+            Q.qcDialog('Выполнить команду?', 3, function () { pluginHandler.quickcommands.qcBulkRun(cmd, [nodeid]); }, html);
             return false;
         }
         return Q.qcBulkRun(cmd, [nodeid]);
@@ -1952,9 +1974,9 @@ module.exports.quickcommands = function (parent) {
         };
         if (cmd.confirm) {
             var node = getNodeFromId(nodeid);
-            var html = '<div class="qcOutH">' + Q.qcTagsHtml(cmd) + '<b>' + Q.qcEsc(cmd.name) + '</b><span>on ' + Q.qcEsc(node ? node.name : '') + '</span></div>'
+            var html = '<div class="qcOutH">' + Q.qcTagsHtml(cmd) + '<b>' + Q.qcEsc(cmd.name) + '</b><span>на ' + Q.qcEsc(node ? node.name : '') + '</span></div>'
                 + '<pre class="qcOut" style="max-height:120px">' + Q.qcEsc(cmd.command) + '</pre>';
-            Q.qcDialog('Run this command?', 3, go, html);
+            Q.qcDialog('Выполнить команду?', 3, go, html);
             return false;
         }
         go();
@@ -1971,17 +1993,17 @@ module.exports.quickcommands = function (parent) {
         return {
             version: 1,
             settings: { terminalView: 'strip', desktopView: 'menu' },
-            groups: ['Network', 'Policy', 'Power', 'Linux'],
-            groupColors: { 'Network': 'blue', 'Power': 'red' },
+            groups: ['Сеть', 'Политики', 'Питание', 'Linux'],
+            groupColors: { 'Сеть': 'blue', 'Питание': 'red' },
             commands: [
-                { id: 'ipconfig', name: 'IP config', group: 'Network', shell: 'cmd', command: 'ipconfig /all', mode: 'run', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: false, description: 'Full adapter, DNS and DHCP details.' },
-                { id: 'flushdns', name: 'Flush DNS', group: 'Network', shell: 'cmd', command: 'ipconfig /flushdns', mode: 'run', runAs: 0, showTerminal: true, showGeneral: false, confirm: false, description: '' },
-                { id: 'netinfo', name: 'Network info', group: 'Network', shell: 'agent', command: 'netinfo', mode: 'run', runAs: 0, showTerminal: false, showGeneral: true, confirm: false, description: 'Interfaces as the agent sees them.' },
-                { id: 'gpupdate', name: 'Group policy', group: 'Policy', shell: 'cmd', command: 'gpupdate /force', mode: 'terminal', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: false, description: 'Interactive: runs in the terminal, so the output appears live and a possible restart question (J/N) can be answered.' },
-                { id: 'gpupdatebg', name: 'Group policy (silent)', group: 'Policy', shell: 'cmd', command: 'chcp 65001 >nul & echo n | gpupdate /force', mode: 'run', runAs: 0, showTerminal: true, showGeneral: false, confirm: false, description: 'Hands-off: gpupdate buffers on a pipe, so the output appears when it finishes. The piped "n" answers a possible restart question with No; chcp 65001 keeps umlauts readable.' },
-                { id: 'restart', name: 'Restart now', group: 'Power', shell: 'cmd', command: 'shutdown /r /f /t 0', mode: 'run', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: true, description: 'Forces all programs to close and restarts immediately.' },
-                { id: 'linuxreboot', name: 'Reboot', group: 'Linux', shell: 'sh', command: 'systemctl reboot', mode: 'run', runAs: 0, showTerminal: true, showGeneral: false, confirm: true, description: '' },
-                { id: 'linuxdf', name: 'Disk usage', group: 'Linux', shell: 'sh', command: 'df -h', mode: 'run', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: false, description: '' }
+                { id: 'ipconfig', name: 'Настройки IP', group: 'Сеть', shell: 'cmd', command: 'ipconfig /all', mode: 'run', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: false, description: 'Подробные сведения об адаптерах, DNS и DHCP.' },
+                { id: 'flushdns', name: 'Очистить кеш DNS', group: 'Сеть', shell: 'cmd', command: 'ipconfig /flushdns', mode: 'run', runAs: 0, showTerminal: true, showGeneral: false, confirm: false, description: '' },
+                { id: 'netinfo', name: 'Сведения о сети', group: 'Сеть', shell: 'agent', command: 'netinfo', mode: 'run', runAs: 0, showTerminal: false, showGeneral: true, confirm: false, description: 'Сетевые интерфейсы по данным агента.' },
+                { id: 'gpupdate', name: 'Групповая политика', group: 'Политики', shell: 'cmd', command: 'gpupdate /force', mode: 'terminal', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: false, description: 'Запуск в терминале позволяет ответить на запрос о перезагрузке.' },
+                { id: 'gpupdatebg', name: 'Групповая политика (в фоне)', group: 'Политики', shell: 'cmd', command: 'chcp 65001 >nul & echo n | gpupdate /force', mode: 'run', runAs: 0, showTerminal: true, showGeneral: false, confirm: false, description: 'Автоматический отказ от перезагрузки. Вывод появится после завершения.' },
+                { id: 'restart', name: 'Перезагрузить сейчас', group: 'Питание', shell: 'cmd', command: 'shutdown /r /f /t 0', mode: 'run', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: true, description: 'Принудительно закрывает программы и сразу перезагружает компьютер.' },
+                { id: 'linuxreboot', name: 'Перезагрузить', group: 'Linux', shell: 'sh', command: 'systemctl reboot', mode: 'run', runAs: 0, showTerminal: true, showGeneral: false, confirm: true, description: '' },
+                { id: 'linuxdf', name: 'Использование дисков', group: 'Linux', shell: 'sh', command: 'df -h', mode: 'run', runAs: 0, showTerminal: true, showGeneral: true, showDesktop: true, confirm: false, description: '' }
             ]
         };
     };
@@ -2127,9 +2149,9 @@ module.exports.quickcommands = function (parent) {
 
     obj.handleAdminPostReq = function (req, res, user) {
         if (!obj.isAdmin(user)) { res.sendStatus(401); return; }
-        if ((req.body == null) || (typeof req.body.config != 'string')) { res.status(400).json({ ok: false, error: 'No configuration received.' }); return; }
+        if ((req.body == null) || (typeof req.body.config != 'string')) { res.status(400).json({ ok: false, error: 'Конфигурация не получена.' }); return; }
         var parsed = null;
-        try { parsed = JSON.parse(req.body.config); } catch (e) { res.status(400).json({ ok: false, error: 'The configuration is not valid JSON.' }); return; }
+        try { parsed = JSON.parse(req.body.config); } catch (e) { res.status(400).json({ ok: false, error: 'Некорректный формат JSON в конфигурации.' }); return; }
         obj.saveConfig(parsed, function (cfg) {
             // Tell every open web session so device pages refresh their keys.
             try { obj.meshServer.DispatchEvent(['*'], obj, { action: 'plugin', plugin: 'quickcommands', pluginaction: 'onConfigChanged', nolog: 1, domain: user.domain }); } catch (e) { }

@@ -1,11 +1,21 @@
-# MeshCentral Quick Commands
+# Быстрые команды для MeshCentral
 
-*Current Version: 0.5.0
-Released: 2026-11-19*
+*Current Version: 0.5.1
+Released: 2026-12-30*
+
+Русская версия [MeshCentral Quick Commands](https://github.com/v3DJG6GL/MeshCentral-QuickCommands). В разделе «Мой сервер» → «Плагины» выберите загрузку плагина и укажите адрес
+
+`https://raw.githubusercontent.com/gamers65/MeshCentral-QuickCommands/main/config.json`
+
+Включите плагин и перезапустите MeshCentral. Для ручной установки скопируйте файлы в `meshcentral-data/plugins/quickcommands`. Перед обновлением экспортируйте команды в JSON. Существующие названия команд остаются без изменений.
+
+В фоновом режиме CMD переключается на UTF-8, если команда не начинается с явной настройки chcp. PowerShell использует UTF-8 для вывода в консоль. Программы с собственной кодировкой могут требовать отдельной настройки. В таблицах сохранены пробелы, длинные строки прокручиваются горизонтально.
+
+## Original documentation
 
 One-click keys for the commands you type again and again — `ipconfig /all`, `gpupdate /force`, `shutdown /r /f /t 0`, `df -h` — right on the device pages of MeshCentral.
 
-![Keypad strip on the Terminal tab](https://raw.githubusercontent.com/v3DJG6GL/MeshCentral-QuickCommands/main/docs/terminal-strip.png)
+![Keypad strip on the Terminal tab](https://raw.githubusercontent.com/gamers65/MeshCentral-QuickCommands/main/docs/terminal-strip.png)
 
 ## What you get
 
@@ -42,7 +52,7 @@ Keys and whole groups can be given a **color** from a fixed palette — shown as
    ```
 2. Restart MeshCentral, open **My Server › Plugins**, click **Download Plugin** and paste:
    ```
-   https://raw.githubusercontent.com/v3DJG6GL/MeshCentral-QuickCommands/main/config.json
+   https://raw.githubusercontent.com/gamers65/MeshCentral-QuickCommands/main/config.json
    ```
 3. Enable the plugin and restart MeshCentral once.
 4. Open **My Server › Plugins › Quick Commands** and add your commands (or click *Load example commands*).
@@ -66,7 +76,7 @@ one, selected per user or with `"sitestyle": 3` in the domain configuration.
 - Agents run **one background command at a time**. A second key pressed while one is still running fails immediately with "the agent is still busy"; the error offers **Free the agent**, which kills the blocking command on the device. *Cancel* in the output window does the same for your own run. Both go through the agent console (`eval`), so they need agent console rights on the device.
 - A background command that **asks a question** (`gpupdate /force` asking to restart, `choice`, `pause`) waits for an answer. Three ways to handle it: run the key in *Type into terminal* mode (first choice for interactive commands - a real console, live output, answer J/N yourself), pipe the answer in (`echo n | gpupdate /force`), or type the answer into the **input line** of the running output window - it goes to the command's stdin, followed by a fresh `exit` for the shell (the program swallowed the original one when it read the answer), so the run finishes on its own. The question itself is often invisible in run mode (see buffering above), so the answer may also be typed ahead of time; it is consumed when the question comes.
 - Some programs **buffer their output** when it goes to a pipe instead of a console — `gpupdate` shows everything only when it finishes, so the live window may sit on the `cmd` banner for a while. That is the program's doing, not the agent's; run it in *Type into terminal* mode to watch it live.
-- On non-English Windows, command output comes back in the OEM codepage and umlauts turn into garbage. Prefix the command with `chcp 65001 >nul & ` to get clean UTF-8 (see the example gpupdate key).
+- Background CMD commands default to UTF-8 in this fork.
 - MeshCentral's own `preconfiguredscripts` (config.json) still work; this plugin is the live-editable alternative.
 
 ## Development

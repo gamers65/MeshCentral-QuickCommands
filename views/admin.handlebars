@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Quick Commands</title>
+<title>Быстрые команды</title>
 <style>
 :root {
   --bg:#EEF1F4; --panel:#fff; --ink:#141B22; --muted:#5B6772; --faint:#8A96A1; --line:#D3DAE1; --line2:#E1E6EB; --ctl:#C4CCD4;
@@ -160,32 +160,33 @@ textarea.in { min-height:64px; resize:vertical; }
 
 @media (max-width: 1000px) { .side { display:none; } .drawer { width:340px; } }
 @media (prefers-reduced-motion: reduce) { .toast { transition:none; } .key.term .c::after { animation:none; } .grpH .tools { transition:none; } }
+.grpH, .grpH .tools, .drawerH { flex-wrap:wrap; }
 </style>
 </head>
 <body>
 <div class="app">
   <div class="hdr">
     <div style="display:flex; flex-direction:column; gap:2px;">
-      <div class="title">Quick commands</div>
+      <div class="title">Быстрые команды</div>
       <div class="sub" id="summary"></div>
     </div>
     <span class="grow"></span>
-    <span class="dirty" id="dirty"><i></i><span>No unsaved changes</span></span>
-    <button class="btn quiet" onclick="importJson()">Import JSON</button>
-    <button class="btn quiet" onclick="exportJson()">Export</button>
-    <button class="btn" onclick="addCommand(null)">New command</button>
-    <button class="btn primary" id="saveBtn" onclick="save()" disabled>Save changes</button>
+    <span class="dirty" id="dirty"><i></i><span>Нет изменений</span></span>
+    <button class="btn quiet" onclick="importJson()">Импорт JSON</button>
+    <button class="btn quiet" onclick="exportJson()">Экспорт</button>
+    <button class="btn" onclick="addCommand(null)">Новая команда</button>
+    <button class="btn primary" id="saveBtn" onclick="save()" disabled>Сохранить изменения</button>
     <input type="file" id="importFile" accept="application/json,.json" style="display:none" onchange="importFileChosen(event)" />
   </div>
   <div class="main" id="mainRow">
     <div class="side" id="side"></div>
     <div class="deck" id="deck"></div>
-    <button class="rail" id="rail" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Resize the editor panel" title="Drag to resize the editor · double-click to reset"></button>
+    <button class="rail" id="rail" tabindex="0" role="separator" aria-orientation="vertical" aria-label="Изменить ширину редактора" title="Перетащите для изменения ширины, дважды щёлкните для сброса"></button>
     <div class="drawer hidden" id="drawer"></div>
   </div>
 </div>
 <div class="ovl" id="drawerOverlay"></div>
-<div class="ovl" id="scopeDlg"><div class="dlgPanel"><div class="drawerH"><span class="t" id="scopeDlgTitle"></span><span class="grow"></span><button class="btn quiet" title="Close" onclick="scopeCloseGroup()">✕</button></div><div id="scopeDlgBody"></div></div></div>
+<div class="ovl" id="scopeDlg"><div class="dlgPanel"><div class="drawerH"><span class="t" id="scopeDlgTitle"></span><span class="grow"></span><button class="btn quiet" title="Закрыть" onclick="scopeCloseGroup()">✕</button></div><div id="scopeDlgBody"></div></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -204,9 +205,10 @@ var tagList = (function () {
 var state = { filter: null, selected: null, dirty: false, saving: false, scopeGroup: null };
 var ui = { center: false };
 try { ui.center = (localStorage.getItem('qc_drawer_mode') == 'center'); } catch (e) { }
-var SHELL_LABEL = { cmd: 'CMD', ps: 'PS', sh: 'SH', agent: 'AGENT' };
+var SHELL_LABEL = { cmd: 'CMD', ps: 'PS', sh: 'SH', agent: 'АГЕНТ' };
+var colorNames = {red:'Красный', orange:'Оранжевый', amber:'Янтарный', green:'Зелёный', teal:'Бирюзовый', blue:'Синий', purple:'Фиолетовый', pink:'Розовый', slate:'Серо-синий'};
 var COLORS = ['red', 'orange', 'amber', 'green', 'teal', 'blue', 'purple', 'pink', 'slate'];
-var SHELL_NAME = { cmd: 'Command Prompt (cmd)', ps: 'PowerShell', sh: 'Shell (Linux, macOS, BSD)', agent: 'Agent console' };
+var SHELL_NAME = { cmd: 'Команда Prompt (cmd)', ps: 'PowerShell', sh: 'Оболочка (Linux, macOS, BSD)', agent: 'Консоль агента' };
 
 // Night mode follows the MeshCentral window we are embedded in; when the editor
 // is opened in its own tab that is not readable, so fall back to the OS setting.
@@ -233,8 +235,8 @@ function colorOf(c) { return c.color || config.groupColors[c.group] || ''; }
 // Row of palette dots; extraArg (already quoted/escaped for an attribute) is passed before the color.
 function swatches(current, fn, extraArg) {
   var call = function (col) { return fn + '(' + (extraArg != null ? extraArg + ',' : '') + '\'' + col + '\')'; };
-  var h = '<span class="swrow"><button type="button" class="sw none' + (!current ? ' sel' : '') + '" title="No color" onclick="' + call('') + '"></button>';
-  COLORS.forEach(function (k) { h += '<button type="button" class="sw qcc-' + k + (current == k ? ' sel' : '') + '" title="' + k + '" onclick="' + call(k) + '"></button>'; });
+  var h = '<span class="swrow"><button type="button" class="sw none' + (!current ? ' sel' : '') + '" title="Без цвета" onclick="' + call('') + '"></button>';
+  COLORS.forEach(function (k) { h += '<button type="button" class="sw qcc-' + k + (current == k ? ' sel' : '') + '" title="' + colorNames[k] + '" onclick="' + call(k) + '"></button>'; });
   return h + '</span>';
 }
 function setGroupColor(g, col) { if (col) { config.groupColors[g] = col; } else { delete config.groupColors[g]; } markDirty(); render(); }
@@ -304,33 +306,33 @@ function scopeHas(sc, kind, key) {
   return (sc.targets || []).some(function (x) { return (x.t == kind) && ((kind == 'tag') ? (x.name == key) : (x.id == key)); });
 }
 function scopeChipHtml(t, i) {
-  var kind = (t.t == 'mesh') ? 'GROUP' : (t.t == 'node') ? 'DEVICE' : 'TAG';
+  var kind = (t.t == 'mesh') ? 'ГРУППА' : (t.t == 'node') ? 'УСТРОЙСТВО' : 'ТЕГ';
   var missing = false, label = t.name || t.id, extra = '';
   if (t.t == 'mesh') {
     var m = meshById[t.id];
-    if (m) { label = m.name; extra = ' · ' + m.count; } else { missing = true; label = (t.name || t.id) + ' (deleted)'; }
+    if (m) { label = m.name; extra = ' · ' + m.count; } else { missing = true; label = (t.name || t.id) + ' (удалено)'; }
   } else if (t.t == 'node') {
     var found = targets.nodes.some(function (n) { return n.id == t.id; });
-    if (!found) { missing = true; label = (t.name || t.id) + ' (deleted)'; }
+    if (!found) { missing = true; label = (t.name || t.id) + ' (удалено)'; }
   }
-  return '<span class="chip' + (missing ? ' miss" title="This target no longer exists and matches nothing.' : '') + '"><span class="k">' + kind + '</span>' + esc(label) + esc(extra)
-    + '<button type="button" title="Remove" onclick="scopeRemove(' + i + ')">✕</button></span>';
+  return '<span class="chip' + (missing ? ' miss" title="Этот объект больше не существует и не участвует в отборе.' : '') + '"><span class="k">' + kind + '</span>' + esc(label) + esc(extra)
+    + '<button type="button" title="Удалить" onclick="scopeRemove(' + i + ')">✕</button></span>';
 }
 function scopeEditorHtml(isGroup) {
   var sc = getScope();
   var mode = (sc && ((sc.mode == 'only') || (sc.mode == 'except'))) ? sc.mode : 'all';
   var seg = function (v, l) { return '<button type="button" class="' + (mode == v ? 'on' : '') + '" onclick="scopeSetMode(\'' + v + '\')">' + l + '</button>'; };
-  var h = '<div class="field"><label>Appears on</label><div class="seg">' + seg('all', 'All devices') + seg('only', 'Only these…') + seg('except', 'All except…') + '</div>';
+  var h = '<div class="field"><label>Доступно на</label><div class="seg">' + seg('all', 'Все устройства') + seg('only', 'Только эти…') + seg('except', 'Все, кроме…') + '</div>';
   if (mode != 'all') {
     h += '<div class="scopebox"><div class="chips">';
     var ts = sc.targets || [];
     ts.forEach(function (t, i) { h += scopeChipHtml(t, i); });
-    if (ts.length == 0) h += '<span class="chip miss">⚠ No targets yet</span>';
-    h += '</div><div class="addt"><button type="button" class="btn" onclick="scopePopToggle(event)">+ Add device group, tag or device</button><div class="pop" id="scopePop" onclick="event.stopPropagation()"></div></div>';
-    h += '<span class="hint">Targets combine as a union. ' + (isGroup
-      ? 'Every key in this group inherits the rule; a key’s own rule can only narrow it further.'
-      : 'The group’s rule and this rule must both let a device through.')
-      + ' Scoping only hides keys - running still checks MeshCentral’s permissions.</span></div>';
+    if (ts.length == 0) h += '<span class="chip miss">⚠ Ничего не выбрано</span>';
+    h += '</div><div class="addt"><button type="button" class="btn" onclick="scopePopToggle(event)">+ Добавить группу устройств, тег или устройство</button><div class="pop" id="scopePop" onclick="event.stopPropagation()"></div></div>';
+    h += '<span class="hint">Достаточно совпадения с одним из выбранных объектов. ' + (isGroup
+      ? 'Все команды группы наследуют это правило. Правило команды может только сузить выбор.'
+      : 'Устройство должно соответствовать правилам группы и команды.')
+      + ' Правила только скрывают кнопки. При запуске MeshCentral проверяет права.</span></div>';
   }
   var total = targets.nodes.length;
   if (total > 0) {
@@ -340,8 +342,8 @@ function scopeEditorHtml(isGroup) {
     var eff = scopeCountFor(grpSc, cmdSc);
     var bad = (eff == 0);
     var msg = bad
-      ? ((mode == 'only' && (!sc || !(sc.targets || []).length)) ? 'Appears on <b>no devices</b> - add at least one target.' : 'Appears on <b>no devices</b>.')
-      : ('Appears on <b>' + eff + ' of ' + total + '</b> device' + (total == 1 ? '' : 's') + '.');
+      ? ((mode == 'only' && (!sc || !(sc.targets || []).length)) ? 'Доступно на <b>0 устройств</b> — добавьте хотя бы один объект.' : 'Доступно на <b>0 устройств</b>.')
+      : ('Доступно на <b>' + eff + ' из ' + total + '</b> устр.');
     h += '<div class="preview' + (bad ? ' bad' : '') + '"><span class="pdot"></span><span>' + msg + '</span></div>';
   }
   return h + '</div>';
@@ -358,28 +360,28 @@ function scopePopRender(q) {
   var p = document.getElementById('scopePop'); if (p == null) return;
   var sc = getScope() || { targets: [] };
   q = (q || '').toLowerCase();
-  var h = '<div class="psearch"><input class="in" id="scopePopSearch" placeholder="Search device groups, tags, devices…" oninput="scopePopRender(this.value)" /></div>';
+  var h = '<div class="psearch"><input class="in" id="scopePopSearch" placeholder="Поиск групп, тегов и устройств…" oninput="scopePopRender(this.value)" /></div>';
   var any = false;
   var ms = targets.meshes.filter(function (m) { return !scopeHas(sc, 'mesh', m.id) && (m.name.toLowerCase().indexOf(q) >= 0); });
   if (ms.length) {
-    any = true; h += '<div class="ph">Device groups</div>';
-    ms.forEach(function (m) { h += '<button type="button" class="pit" onclick="scopeAdd(\'mesh\',' + JSON.stringify(m.id).replace(/"/g, '&quot;') + ')"><span class="gdot" style="background:var(--ps)"></span>' + esc(m.name) + '<span class="cnt">' + m.count + ' device' + (m.count == 1 ? '' : 's') + '</span></button>'; });
+    any = true; h += '<div class="ph">Группы устройств</div>';
+    ms.forEach(function (m) { h += '<button type="button" class="pit" onclick="scopeAdd(\'mesh\',' + JSON.stringify(m.id).replace(/"/g, '&quot;') + ')"><span class="gdot" style="background:var(--ps)"></span>' + esc(m.name) + '<span class="cnt">' + m.count + ' устр.</span></button>'; });
   }
   var tg = tagList.filter(function (t) { return !scopeHas(sc, 'tag', t.name) && (t.name.toLowerCase().indexOf(q) >= 0); });
   if (tg.length) {
-    any = true; h += '<div class="ph">Tags</div>';
-    tg.forEach(function (t) { h += '<button type="button" class="pit" onclick="scopeAdd(\'tag\',' + JSON.stringify(t.name).replace(/"/g, '&quot;') + ')"><span class="gdot" style="background:var(--sh)"></span>' + esc(t.name) + '<span class="cnt">' + t.count + ' device' + (t.count == 1 ? '' : 's') + '</span></button>'; });
+    any = true; h += '<div class="ph">Теги</div>';
+    tg.forEach(function (t) { h += '<button type="button" class="pit" onclick="scopeAdd(\'tag\',' + JSON.stringify(t.name).replace(/"/g, '&quot;') + ')"><span class="gdot" style="background:var(--sh)"></span>' + esc(t.name) + '<span class="cnt">' + t.count + ' устр.</span></button>'; });
   }
   var nd = targets.nodes.filter(function (n) { return !scopeHas(sc, 'node', n.id) && (String(n.name).toLowerCase().indexOf(q) >= 0); });
   if (nd.length) {
-    any = true; h += '<div class="ph">Devices</div>';
+    any = true; h += '<div class="ph">Устройства</div>';
     nd.slice(0, 50).forEach(function (n) {
       var m = meshById[n.meshid];
       h += '<button type="button" class="pit" onclick="scopeAdd(\'node\',' + JSON.stringify(n.id).replace(/"/g, '&quot;') + ')"><span class="gdot" style="background:var(--cmd)"></span>' + esc(n.name) + '<span class="cnt">' + esc(m ? m.name : '') + '</span></button>';
     });
-    if (nd.length > 50) h += '<div class="pnone">' + (nd.length - 50) + ' more - type to narrow the list.</div>';
+    if (nd.length > 50) h += '<div class="pnone">' + (nd.length - 50) + ' ещё — уточните запрос.</div>';
   }
-  if (!any) h += '<div class="pnone">' + (targets.nodes.length == 0 ? 'No agent devices found yet.' : ('Nothing matches "' + esc(q) + '".')) + '</div>';
+  if (!any) h += '<div class="pnone">' + (targets.nodes.length == 0 ? 'Устройств с агентом пока нет.' : ('Нет результатов по запросу "' + esc(q) + '".')) + '</div>';
   p.innerHTML = h;
   var s = document.getElementById('scopePopSearch');
   if (s) { s.value = q; s.focus(); try { s.setSelectionRange(q.length, q.length); } catch (e) { } }
@@ -392,7 +394,7 @@ function renderScopeUI() {
 }
 function scopeOpenGroup(g) {
   state.scopeGroup = g;
-  document.getElementById('scopeDlgTitle').textContent = 'Where "' + g + '" appears';
+  document.getElementById('scopeDlgTitle').textContent = 'Где показывать группу «' + g + '»';
   document.getElementById('scopeDlgBody').innerHTML = scopeEditorHtml(true);
   document.getElementById('scopeDlg').classList.add('open');
 }
@@ -443,7 +445,7 @@ function markDirty() { state.dirty = true; renderDirty(); }
 function renderDirty() {
   var d = document.getElementById('dirty'), b = document.getElementById('saveBtn');
   d.className = 'dirty' + (state.dirty ? ' on' : '');
-  d.lastElementChild.textContent = state.dirty ? 'Unsaved changes' : 'No unsaved changes';
+  d.lastElementChild.textContent = state.dirty ? 'Есть изменения' : 'Нет изменений';
   b.disabled = !state.dirty || state.saving;
 }
 function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(function () { t.classList.remove('show'); }, 2200); }
@@ -462,22 +464,22 @@ function renderSummary() {
   var t = config.commands.filter(function (c) { return c.showTerminal !== false; }).length;
   var g = config.commands.filter(function (c) { return c.showGeneral === true; }).length;
   var d = config.commands.filter(function (c) { return c.showDesktop === true; }).length;
-  document.getElementById('summary').textContent = config.commands.length + ' command' + (config.commands.length == 1 ? '' : 's') + ' · ' + g + ' on General · ' + d + ' on Desktop · ' + t + ' on the Terminal tab';
+  document.getElementById('summary').textContent = config.commands.length + ' ком. · ' + g + ' на вкладке «Общие» · ' + d + ' на вкладке «Рабочий стол» · ' + t + ' на вкладке «Терминал»';
 }
 
 function renderSide() {
-  var x = '<div class="h">Groups</div>';
-  x += '<button class="it' + (state.filter == null ? ' on' : '') + '" onclick="setFilter(null)"><span>All commands</span><span class="cnt">' + config.commands.length + '</span></button>';
+  var x = '<div class="h">Группы</div>';
+  x += '<button class="it' + (state.filter == null ? ' on' : '') + '" onclick="setFilter(null)"><span>Все команды</span><span class="cnt">' + config.commands.length + '</span></button>';
   groupsInOrder().forEach(function (g) {
     var sdot = (g.name && config.groupColors[g.name]) ? '<span class="gdot qcc-' + config.groupColors[g.name] + '" style="margin-right:6px"></span>' : '';
-    x += '<button class="it' + (state.filter === g.name ? ' on' : '') + '" onclick="setFilter(' + JSON.stringify(g.name).replace(/"/g, '&quot;') + ')"><span>' + sdot + (g.name ? esc(g.name) : '<i>No group</i>') + '</span><span class="cnt">' + g.commands.length + '</span></button>';
+    x += '<button class="it' + (state.filter === g.name ? ' on' : '') + '" onclick="setFilter(' + JSON.stringify(g.name).replace(/"/g, '&quot;') + ')"><span>' + sdot + (g.name ? esc(g.name) : '<i>Без группы</i>') + '</span><span class="cnt">' + g.commands.length + '</span></button>';
   });
-  x += '<button class="it add" onclick="addGroup()"><span>+ New group</span></button>';
-  x += '<div class="grow"></div><div class="h">Terminal tab</div>';
-  x += '<div class="setting"><label>Default view for everyone</label><div class="seg"><button class="' + (config.settings.terminalView != 'menu' ? 'on' : '') + '" onclick="setTermView(\'strip\')">Keypad strip</button><button class="' + (config.settings.terminalView == 'menu' ? 'on' : '') + '" onclick="setTermView(\'menu\')">Menu</button></div><span class="hint">Each person can still switch for themselves.</span></div>';
-  x += '<div class="h" style="margin-top:10px">Desktop tab</div>';
-  x += '<div class="setting"><label>Default view for everyone</label><div class="seg"><button class="' + (config.settings.desktopView == 'strip' ? 'on' : '') + '" onclick="setDeskView(\'strip\')">Keypad strip</button><button class="' + (config.settings.desktopView != 'strip' ? 'on' : '') + '" onclick="setDeskView(\'menu\')">Menu</button></div><span class="hint">The strip takes a line off the remote screen; each person can still switch.</span></div>';
-  x += '<div class="h" style="margin-top:10px">Reset</div><button class="it" onclick="loadDefaults()"><span>Load example commands</span></button>';
+  x += '<button class="it add" onclick="addGroup()"><span>+ Новая группа</span></button>';
+  x += '<div class="grow"></div><div class="h">Терминал</div>';
+  x += '<div class="setting"><label>Вид по умолчанию</label><div class="seg"><button class="' + (config.settings.terminalView != 'menu' ? 'on' : '') + '" onclick="setTermView(\'strip\')">Панель</button><button class="' + (config.settings.terminalView == 'menu' ? 'on' : '') + '" onclick="setTermView(\'menu\')">Меню</button></div><span class="hint">Каждый может выбрать свой вид.</span></div>';
+  x += '<div class="h" style="margin-top:10px">Рабочий стол</div>';
+  x += '<div class="setting"><label>Вид по умолчанию</label><div class="seg"><button class="' + (config.settings.desktopView == 'strip' ? 'on' : '') + '" onclick="setDeskView(\'strip\')">Панель</button><button class="' + (config.settings.desktopView != 'strip' ? 'on' : '') + '" onclick="setDeskView(\'menu\')">Меню</button></div><span class="hint">Панель занимает часть экрана. Каждый может выбрать свой вид.</span></div>';
+  x += '<div class="h" style="margin-top:10px">Сброс</div><button class="it" onclick="loadDefaults()"><span>Загрузить примеры команд</span></button>';
   document.getElementById('side').innerHTML = x;
 }
 
@@ -487,10 +489,10 @@ function keyHtml(c) {
   var scb = '';
   if (cmdIsScoped(c) && targets.nodes.length) {
     var n = cmdScopeCount(c);
-    scb = '<span class="scb" title="Appears on ' + n + ' of ' + targets.nodes.length + ' devices">' + FUNNEL + n + '</span>';
+    scb = '<span class="scb" title="Доступно на ' + n + ' из ' + targets.nodes.length + ' устр.">' + FUNNEL + n + '</span>';
   }
   return '<button class="' + cls + '" draggable="true" data-id="' + esc(c.id) + '" onclick="select(\'' + esc(c.id) + '\')" ondragstart="dragStart(event)" ondragend="dragEnd(event)" title="' + esc(c.command) + '">'
-    + '<span class="n"><span class="tag ' + c.shell + '">' + SHELL_LABEL[c.shell] + '</span>' + (c.mode == 'terminal' ? '<span class="tag term" title="Typed into the terminal">&gt;_</span>' : '') + '<span class="name">' + esc(c.name) + '</span>' + scb + '<span class="where"><i class="' + (c.showGeneral ? '' : 'off') + '" title="General tab">G</i><i class="' + (c.showDesktop ? '' : 'off') + '" title="Desktop tab">D</i><i class="' + (c.showTerminal !== false ? '' : 'off') + '" title="Terminal tab">T</i></span></span>'
+    + '<span class="n"><span class="tag ' + c.shell + '">' + SHELL_LABEL[c.shell] + '</span>' + (c.mode == 'terminal' ? '<span class="tag term" title="Ввод в терминал">&gt;_</span>' : '') + '<span class="name">' + esc(c.name) + '</span>' + scb + '<span class="where"><i class="' + (c.showGeneral ? '' : 'off') + '" title="Общие">О</i><i class="' + (c.showDesktop ? '' : 'off') + '" title="Рабочий стол">Р</i><i class="' + (c.showTerminal !== false ? '' : 'off') + '" title="Терминал">Т</i></span></span>'
     + '<span class="c">' + esc(c.command.split(/\r?\n/)[0]) + '</span></button>';
 }
 
@@ -498,7 +500,7 @@ function renderDeck() {
   var x = '';
   var groups = groupsInOrder().filter(function (g) { return state.filter == null || g.name === state.filter; });
   if (config.commands.length == 0) {
-    x += '<div class="empty"><b>No commands yet.</b><br>Add one with "New command", or start from the example set with "Load example commands" on the left. Every command becomes a key on the devices\' Terminal tab (and on Desktop or General, if you want).</div>';
+    x += '<div class="empty"><b>Команд пока нет.</b><br>Нажмите «Новая команда» или выберите «Загрузить примеры команд» слева. Кнопки появятся на вкладке «Терминал». Их также можно показать на вкладках «Рабочий стол» и «Общие».</div>';
   }
   groups.forEach(function (g, gi) {
     var gname = g.name;
@@ -507,14 +509,14 @@ function renderDeck() {
     var gscope = '';
     if (gname && (config.groupScopes[gname] != null) && targets.nodes.length) {
       var gn = scopeCountFor(config.groupScopes[gname], null);
-      gscope = '<span class="scb" title="Group rule: appears on ' + gn + ' of ' + targets.nodes.length + ' devices">' + FUNNEL + gn + '</span>';
+      gscope = '<span class="scb" title="Правило группы — доступно на ' + gn + ' из ' + targets.nodes.length + ' устр.">' + FUNNEL + gn + '</span>';
     }
-    x += '<div class="grp"><div class="grpH">' + (gcol ? '<span class="gdot qcc-' + gcol + '"></span>' : '') + '<b>' + (gname ? esc(gname) : '<i>No group</i>') + '</b><span class="sub">' + g.commands.length + '</span>' + gscope;
-    if (gname) x += '<span class="tools">' + swatches(gcol, 'setGroupColor', q) + '<button class="btn quiet" onclick="renameGroup(' + q + ')">Rename</button><button class="btn quiet" onclick="scopeOpenGroup(' + q + ')">Scope…</button><button class="btn quiet" onclick="moveGroup(' + q + ',-1)">Up</button><button class="btn quiet" onclick="moveGroup(' + q + ',1)">Down</button><button class="btn quiet danger" onclick="deleteGroup(' + q + ')">Delete group</button></span>';
-    if (gi == 0 && config.commands.length > 0) x += '<span class="grow"></span><span class="sub dragHint">Drag keys to reorder or move them between groups. This order is what devices show.</span>';
+    x += '<div class="grp"><div class="grpH">' + (gcol ? '<span class="gdot qcc-' + gcol + '"></span>' : '') + '<b>' + (gname ? esc(gname) : '<i>Без группы</i>') + '</b><span class="sub">' + g.commands.length + '</span>' + gscope;
+    if (gname) x += '<span class="tools">' + swatches(gcol, 'setGroupColor', q) + '<button class="btn quiet" onclick="renameGroup(' + q + ')">Переименовать</button><button class="btn quiet" onclick="scopeOpenGroup(' + q + ')">Устройства…</button><button class="btn quiet" onclick="moveGroup(' + q + ',-1)">Вверх</button><button class="btn quiet" onclick="moveGroup(' + q + ',1)">Вниз</button><button class="btn quiet danger" onclick="deleteGroup(' + q + ')">Удалить группу</button></span>';
+    if (gi == 0 && config.commands.length > 0) x += '<span class="grow"></span><span class="sub dragHint">Перетаскивайте кнопки для изменения порядка и группы. Устройства покажут их в этом порядке.</span>';
     x += '</div><div class="keys" data-group="' + esc(gname) + '" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event)">';
     g.commands.forEach(function (c) { x += keyHtml(c); });
-    x += '<button class="key ghost" onclick="addCommand(' + q + ')">+ Add' + (gname ? ' to ' + esc(gname) : ' a command') + '</button></div></div>';
+    x += '<button class="key ghost" onclick="addCommand(' + q + ')">+ Добавить' + (gname ? ' в группу ' + esc(gname) : ' команду') + '</button></div></div>';
   });
   document.getElementById('deck').innerHTML = x;
 }
@@ -529,23 +531,23 @@ function renderDrawer() {
     options.forEach(function (o) { h += '<button class="' + (c[field] == o.v ? 'on' : '') + '" onclick="setField(\'' + field + '\',' + JSON.stringify(o.v).replace(/"/g, '&quot;') + ')">' + o.l + '</button>'; });
     return h + '</div>';
   };
-  var groupOpts = '<option value="">No group</option>';
+  var groupOpts = '<option value="">Без группы</option>';
   config.groups.forEach(function (g) { groupOpts += '<option value="' + esc(g) + '"' + (c.group == g ? ' selected' : '') + '>' + esc(g) + '</option>'; });
-  var x = '<div class="drawerH"><span class="t">' + esc(c.name) + '</span><span class="grow"></span><button class="btn quiet" onclick="duplicateCommand()">Duplicate</button><button class="btn quiet danger" onclick="deleteCommand()">Delete</button><button class="btn quiet" title="' + (ui.center ? 'Back to the side panel' : 'Open as a centered dialog') + '" onclick="toggleCenter()">' + (ui.center ? '⤡' : '⤢') + '</button><button class="btn quiet" title="Close" onclick="select(null)">✕</button></div>';
-  x += '<div class="field"><label for="fName">Name on the key</label><input class="in" id="fName" value="' + esc(c.name) + '" oninput="setField(\'name\', this.value, true)" maxlength="80" /></div>';
-  x += '<div class="field"><label>Shell</label>' + seg('shell', [{ v: 'cmd', l: 'CMD' }, { v: 'ps', l: 'PowerShell' }, { v: 'sh', l: 'Linux / macOS' }, { v: 'agent', l: 'Agent console' }]) + '<span class="hint">' + (c.shell == 'sh' ? 'Shown on non-Windows devices only.' : (c.shell == 'agent' ? 'Runs built-in agent commands (netinfo, ps, …). Shown on every device.' : 'Shown on Windows devices only.')) + '</span></div>';
-  x += '<div class="field"><label for="fCmd">Command</label><div class="cmdwrap"><div class="gut" aria-hidden="true"></div><textarea id="fCmd" wrap="off" spellcheck="false" oninput="setField(\'command\', this.value, true); syncCmd();" onscroll="var g=this.parentNode.querySelector(\'.gut\'); if(g) g.scrollTop=this.scrollTop;">' + esc(c.command) + '</textarea></div><span class="hint">' + (c.mode == 'terminal' ? 'Typed line by line, each followed by Enter.' : 'Several lines run one after another in one shell.') + '</span></div>';
-  x += '<div class="field"><label>How it runs</label>' + seg('mode', [{ v: 'run', l: 'Run, show output' }, { v: 'terminal', l: 'Type into terminal' }]) + '<span class="hint">' + (c.mode == 'terminal' ? 'Opens the Terminal tab, connects if needed, and types the command so you can answer prompts.' : 'Runs in the background; the output opens in a window when it is done.') + '</span></div>';
+  var x = '<div class="drawerH"><span class="t">' + esc(c.name) + '</span><span class="grow"></span><button class="btn quiet" onclick="duplicateCommand()">Дублировать</button><button class="btn quiet danger" onclick="deleteCommand()">Удалить</button><button class="btn quiet" title="' + (ui.center ? 'Вернуть на боковую панель' : 'Открыть в центре экрана') + '" onclick="toggleCenter()">' + (ui.center ? '⤡' : '⤢') + '</button><button class="btn quiet" title="Закрыть" onclick="select(null)">✕</button></div>';
+  x += '<div class="field"><label for="fName">Название кнопки</label><input class="in" id="fName" value="' + esc(c.name) + '" oninput="setField(\'name\', this.value, true)" maxlength="80" /></div>';
+  x += '<div class="field"><label>Оболочка</label>' + seg('shell', [{ v: 'cmd', l: 'CMD' }, { v: 'ps', l: 'PowerShell' }, { v: 'sh', l: 'Linux / macOS' }, { v: 'agent', l: 'Консоль агента' }]) + '<span class="hint">' + (c.shell == 'sh' ? 'Только для устройств без Windows.' : (c.shell == 'agent' ? 'Встроенные команды агента (netinfo, ps и др.) доступны на всех устройствах.' : 'Только для устройств с Windows.')) + '</span></div>';
+  x += '<div class="field"><label for="fCmd">Команда</label><div class="cmdwrap"><div class="gut" aria-hidden="true"></div><textarea id="fCmd" wrap="off" spellcheck="false" oninput="setField(\'command\', this.value, true); syncCmd();" onscroll="var g=this.parentNode.querySelector(\'.gut\'); if(g) g.scrollTop=this.scrollTop;">' + esc(c.command) + '</textarea></div><span class="hint">' + (c.mode == 'terminal' ? 'Ввод построчно с нажатием Enter после каждой строки.' : 'Строки выполняются последовательно в одной оболочке.') + '</span></div>';
+  x += '<div class="field"><label>Режим запуска</label>' + seg('mode', [{ v: 'run', l: 'Запуск с выводом' }, { v: 'terminal', l: 'Ввод в терминал' }]) + '<span class="hint">' + (c.mode == 'terminal' ? 'Открывает терминал, при необходимости подключается и вводит команду. Вы сможете отвечать на запросы.' : 'Команда выполняется в фоне. Результат откроется в отдельном окне.') + '</span></div>';
   if (c.mode == 'run' && c.shell != 'agent') {
-    x += '<div class="field"><label>Run as</label>' + seg('runAs', [{ v: 0, l: 'Agent (SYSTEM/root)' }, { v: 1, l: 'User if signed in' }, { v: 2, l: 'User only' }]) + '</div>';
+    x += '<div class="field"><label>Выполнять от имени</label>' + seg('runAs', [{ v: 0, l: 'Агент (SYSTEM/root)' }, { v: 1, l: 'Пользователь, если вошёл' }, { v: 2, l: 'Только пользователь' }]) + '</div>';
   }
-  if (c.mode == 'terminal' && c.shell == 'agent') { x += '<div class="warn">Agent console commands cannot be typed into a terminal. Switch to "Run, show output".</div>'; }
-  x += '<div class="field"><label>Show on</label><div class="row"><label class="chk"><input type="checkbox" ' + (c.showGeneral ? 'checked' : '') + ' onchange="setField(\'showGeneral\', this.checked)" /> General tab</label><label class="chk"><input type="checkbox" ' + (c.showDesktop ? 'checked' : '') + ' onchange="setField(\'showDesktop\', this.checked)" /> Desktop tab</label><label class="chk"><input type="checkbox" ' + (c.showTerminal !== false ? 'checked' : '') + ' onchange="setField(\'showTerminal\', this.checked)" /> Terminal tab</label></div><span class="hint">The device\'s Plugins tab always lists every command.</span></div>';
+  if (c.mode == 'terminal' && c.shell == 'agent') { x += '<div class="warn">Команды консоли агента нельзя вводить в терминал. Выберите "Запуск с выводом".</div>'; }
+  x += '<div class="field"><label>Показывать на вкладках</label><div class="row"><label class="chk"><input type="checkbox" ' + (c.showGeneral ? 'checked' : '') + ' onchange="setField(\'showGeneral\', this.checked)" /> Общие</label><label class="chk"><input type="checkbox" ' + (c.showDesktop ? 'checked' : '') + ' onchange="setField(\'showDesktop\', this.checked)" /> Рабочий стол</label><label class="chk"><input type="checkbox" ' + (c.showTerminal !== false ? 'checked' : '') + ' onchange="setField(\'showTerminal\', this.checked)" /> Терминал</label></div><span class="hint">На вкладке «Плагины» устройства всегда видны все доступные команды.</span></div>';
   x += scopeEditorHtml(false);
-  x += '<label class="chk"><input type="checkbox" ' + (c.confirm ? 'checked' : '') + ' onchange="setField(\'confirm\', this.checked)" /> Ask before running</label>';
-  x += '<div class="field"><label for="fGroup">Group</label><select class="in" id="fGroup" onchange="setField(\'group\', this.value)">' + groupOpts + '</select></div>';
-  x += '<div class="field"><label>Color of the key</label>' + swatches(c.color || '', 'setCommandColor', null) + '<span class="hint">' + (c.color ? 'Shown as a colored edge on the key.' : (config.groupColors[c.group] ? 'Without its own color, the key uses the group’s color (' + esc(config.groupColors[c.group]) + ').' : 'Shown as a colored edge on the key. Whole groups can be colored on their heading.')) + '</span></div>';
-  x += '<div class="field"><label for="fDesc">Hint (shown when hovering the key)</label><input class="in" id="fDesc" value="' + esc(c.description || '') + '" oninput="setField(\'description\', this.value, true)" maxlength="300" /></div>';
+  x += '<label class="chk"><input type="checkbox" ' + (c.confirm ? 'checked' : '') + ' onchange="setField(\'confirm\', this.checked)" /> Запрашивать подтверждение</label>';
+  x += '<div class="field"><label for="fGroup">Группа</label><select class="in" id="fGroup" onchange="setField(\'group\', this.value)">' + groupOpts + '</select></div>';
+  x += '<div class="field"><label>Цвет кнопки</label>' + swatches(c.color || '', 'setCommandColor', null) + '<span class="hint">' + (c.color ? 'Цветная полоса на краю кнопки.' : (config.groupColors[c.group] ? 'Используется цвет группы (' + esc(colorNames[config.groupColors[c.group]]) + ').' : 'Цветная полоса на краю кнопки. Цвет всей группы можно задать в её заголовке.')) + '</span></div>';
+  x += '<div class="field"><label for="fDesc">Подсказка при наведении на кнопку</label><input class="in" id="fDesc" value="' + esc(c.description || '') + '" oninput="setField(\'description\', this.value, true)" maxlength="300" /></div>';
   d.innerHTML = x;
   syncCmd();
   placeDrawer();
@@ -566,27 +568,27 @@ function setTermView(v) { config.settings.terminalView = v; markDirty(); renderS
 function setDeskView(v) { config.settings.desktopView = v; markDirty(); renderSide(); }
 function addCommand(group) {
   if (group == null && state.filter) group = state.filter;
-  var c = { id: uid(), name: 'New command', group: group || '', shell: 'cmd', command: '', mode: 'run', runAs: 0, showTerminal: true, showDesktop: false, showGeneral: false, confirm: false, color: '', description: '' };
+  var c = { id: uid(), name: 'Новая команда', group: group || '', shell: 'cmd', command: '', mode: 'run', runAs: 0, showTerminal: true, showDesktop: false, showGeneral: false, confirm: false, color: '', description: '' };
   config.commands.push(c); state.selected = c.id; markDirty(); render();
   var f = document.getElementById('fName'); if (f) { f.focus(); f.select(); }
 }
 function duplicateCommand() {
   var c = byId(state.selected); if (c == null) return;
-  var n = JSON.parse(JSON.stringify(c)); n.id = uid(); n.name = c.name + ' (copy)';
+  var n = JSON.parse(JSON.stringify(c)); n.id = uid(); n.name = c.name + ' (копия)';
   config.commands.splice(config.commands.indexOf(c) + 1, 0, n); state.selected = n.id; markDirty(); render();
 }
 function deleteCommand() {
   var c = byId(state.selected); if (c == null) return;
-  if (!confirm('Delete "' + c.name + '"?')) return;
+  if (!confirm('Удалить "' + c.name + '"?')) return;
   config.commands.splice(config.commands.indexOf(c), 1); state.selected = null; markDirty(); render();
 }
 function addGroup() {
-  var name = prompt('Name of the new group'); if (!name) return; name = name.trim().substring(0, 64);
+  var name = prompt('Название новой группы'); if (!name) return; name = name.trim().substring(0, 64);
   if (!name || config.groups.indexOf(name) >= 0) return;
   config.groups.push(name); state.filter = name; markDirty(); render();
 }
 function renameGroup(g) {
-  var name = prompt('Rename group', g); if (!name) return; name = name.trim().substring(0, 64);
+  var name = prompt('Переименовать группу', g); if (!name) return; name = name.trim().substring(0, 64);
   if (!name || name == g || config.groups.indexOf(name) >= 0) return;
   config.groups[config.groups.indexOf(g)] = name;
   if (config.groupColors[g] != null) { config.groupColors[name] = config.groupColors[g]; delete config.groupColors[g]; }
@@ -601,7 +603,7 @@ function moveGroup(g, dir) {
 }
 function deleteGroup(g) {
   var n = config.commands.filter(function (c) { return c.group == g; }).length;
-  if (!confirm('Delete group "' + g + '"?' + (n ? ' Its ' + n + ' command(s) are kept without a group.' : ''))) return;
+  if (!confirm('Удалить группу "' + g + '"?' + (n ? ' Останется без группы команд — ' + n + ' шт.' : ''))) return;
   config.groups.splice(config.groups.indexOf(g), 1);
   delete config.groupColors[g];
   delete config.groupScopes[g];
@@ -610,7 +612,7 @@ function deleteGroup(g) {
   markDirty(); render();
 }
 function loadDefaults() {
-  if (config.commands.length && !confirm('Replace the current ' + config.commands.length + ' command(s) with the example set? Nothing is saved until you click "Save changes".')) return;
+  if (config.commands.length && !confirm('Заменить текущие команды в количестве ' + config.commands.length + ' шт. примерами? Для применения нажмите «Сохранить изменения».')) return;
   config = JSON.parse(JSON.stringify(defaults)); state.selected = null; state.filter = null; markDirty(); render();
 }
 
@@ -646,15 +648,15 @@ function drop(e) {
 function save() {
   if (state.saving) return;
   state.saving = true; renderDirty();
-  var d = document.getElementById('dirty'); d.className = 'dirty on'; d.lastElementChild.textContent = 'Saving…';
+  var d = document.getElementById('dirty'); d.className = 'dirty on'; d.lastElementChild.textContent = 'Сохранение…';
   fetch(window.location.pathname + '?pin=quickcommands', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'config=' + encodeURIComponent(JSON.stringify(config)) })
-    .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Server answered ' + r.status }; }); })
+    .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Ответ сервера ' + r.status }; }); })
     .then(function (j) {
       state.saving = false;
-      if (j.ok) { config = j.config; state.dirty = false; render(); d.className = 'dirty saved'; d.lastElementChild.textContent = 'Saved'; toast('Saved. Devices pick up the new keys right away.'); }
-      else { renderDirty(); d.className = 'dirty err'; d.lastElementChild.textContent = j.error || 'Could not save'; }
+      if (j.ok) { config = j.config; state.dirty = false; render(); d.className = 'dirty saved'; d.lastElementChild.textContent = 'Сохранено'; toast('Сохранено. Новые кнопки сразу появятся на устройствах.'); }
+      else { renderDirty(); d.className = 'dirty err'; d.lastElementChild.textContent = j.error || 'Ошибка сохранения'; }
     })
-    .catch(function (e) { state.saving = false; renderDirty(); d.className = 'dirty err'; d.lastElementChild.textContent = 'Could not save: ' + e.message; });
+    .catch(function (e) { state.saving = false; renderDirty(); d.className = 'dirty err'; d.lastElementChild.textContent = 'Не удалось сохранить: ' + e.message; });
 }
 function exportJson() {
   var blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
@@ -667,11 +669,11 @@ function importFileChosen(e) {
   r.onload = function () {
     try {
       var j = JSON.parse(r.result);
-      if (!Array.isArray(j.commands)) throw new Error('no "commands" list');
-      var mode = config.commands.length ? (confirm('Add the ' + j.commands.length + ' imported command(s) to the current ones?\n\nOK = add, Cancel = replace everything.') ? 'add' : 'replace') : 'replace';
+      if (!Array.isArray(j.commands)) throw new Error('нет списка «commands»');
+      var mode = config.commands.length ? (confirm('Добавить к текущим командам новые в количестве ' + j.commands.length + ' шт.?\n\nОК — добавить, Отмена — заменить все команды.') ? 'add' : 'replace') : 'replace';
       if (mode == 'replace') { config = j; } else { j.commands.forEach(function (c) { c.id = uid(); config.commands.push(c); }); (j.groups || []).forEach(function (g) { if (config.groups.indexOf(g) == -1) config.groups.push(g); }); if (j.groupColors) { for (var gk in j.groupColors) { if (config.groupColors[gk] == null) config.groupColors[gk] = j.groupColors[gk]; } } }
-      state.selected = null; markDirty(); render(); toast('Imported ' + j.commands.length + ' command(s). Save to keep them.');
-    } catch (ex) { alert('That file is not a Quick Commands export: ' + ex.message); }
+      state.selected = null; markDirty(); render(); toast('Импортировано команд — ' + j.commands.length + ' шт. Сохраните изменения.');
+    } catch (ex) { alert('Файл не является экспортом быстрых команд: ' + ex.message); }
     e.target.value = '';
   };
   r.readAsText(f);

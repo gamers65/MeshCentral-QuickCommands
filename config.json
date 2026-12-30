@@ -1,17 +1,17 @@
 {
-  "name": "Quick Commands",
+  "name": "Быстрые команды",
   "shortName": "quickcommands",
-  "version": "0.5.0",
-  "description": "One-click buttons for the commands you type again and again (ipconfig /all, gpupdate /force, ...), on the Terminal, Desktop and General tabs of every device. Commands are managed in a visual editor under My Server > Plugins.",
+  "version": "0.5.1",
+  "description": "Запуск команд на устройствах MeshCentral. Редактор находится в разделе «Мой сервер» → «Плагины» → «Быстрые команды».",
   "hasAdminPanel": true,
-  "homepage": "https://github.com/v3DJG6GL/MeshCentral-QuickCommands",
-  "changelogUrl": "https://raw.githubusercontent.com/v3DJG6GL/MeshCentral-QuickCommands/main/changelog.md",
-  "configUrl": "https://raw.githubusercontent.com/v3DJG6GL/MeshCentral-QuickCommands/main/config.json",
-  "downloadUrl": "https://github.com/v3DJG6GL/MeshCentral-QuickCommands/archive/main.zip",
+  "homepage": "https://github.com/gamers65/MeshCentral-QuickCommands",
+  "changelogUrl": "https://raw.githubusercontent.com/gamers65/MeshCentral-QuickCommands/main/changelog.md",
+  "configUrl": "https://raw.githubusercontent.com/gamers65/MeshCentral-QuickCommands/main/config.json",
+  "downloadUrl": "https://github.com/gamers65/MeshCentral-QuickCommands/archive/main.zip",
   "repository": {
     "type": "git",
-    "url": "https://github.com/v3DJG6GL/MeshCentral-QuickCommands.git"
+    "url": "https://github.com/gamers65/MeshCentral-QuickCommands.git"
   },
-  "versionHistoryUrl": "https://api.github.com/repos/v3DJG6GL/MeshCentral-QuickCommands/tags",
+  "versionHistoryUrl": "https://api.github.com/repos/gamers65/MeshCentral-QuickCommands/tags",
   "meshCentralCompat": ">=1.1.0"
 }

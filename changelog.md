@@ -7,6 +7,12 @@ next version (see *Releases* in the readme).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-30
+### Changed
+- Русский интерфейс, редактор и примеры команд. Установка и обновления из форка gamers65.
+### Fixed
+- Вывод UTF-8 в фоновых командах Windows и прокрутка таблиц без разрыва столбцов.
+
 ## [0.5.0] - 2026-11-19
 ### Added
 - Terminal and Desktop strips can be collapsed: click *Quick commands* (with the ▾ / ▸ chevron) at the start of the
